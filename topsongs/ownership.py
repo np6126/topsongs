@@ -1,6 +1,7 @@
 """Which playlists belong to topsongs: the nightly ones and the live ones.
 
-A Jellyfin tag marks both, never the name. Live playlists carry LIVE_TAG; they
+A tag marks both, never the name: a Jellyfin tag, or in Navidrome a hashtag in
+the playlist comment. Live playlists carry LIVE_TAG; they
 are made on request and nothing deletes them. The nightly run owns the
 playlists with PLAYLIST_MANAGED_TAG, but never a live playlist.
 """

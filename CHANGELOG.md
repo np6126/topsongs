@@ -4,6 +4,65 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.4.0] - 2026-12-13
+
+Last.fm is gone, and topsongs now works with Navidrome as well as Jellyfin.
+Since 2026-12-01 Last.fm's API answers only API keys of paying Pro accounts, so
+with a free key every run failed for every artist and the playlists stopped
+changing. Top tracks now come from Deezer, which needs no key, or from
+ListenBrainz with a free token; discographies come from MusicBrainz. To
+upgrade, remove `LASTFM_API_KEY` and optionally set `LISTENBRAINZ_TOKEN`.
+
+### Added
+- Navidrome as the music library: `LIBRARY_BACKEND=navidrome` with
+  `NAVIDROME_URL` and `NAVIDROME_ADMIN_USER`. topsongs acts as each user through
+  Navidrome's external authentication (`Remote-User`), so play counts and
+  favorites stay per user; the playlists' tags go into the playlist comment as
+  hashtags. `JELLYFIN_URL` and `JELLYFIN_API_KEY` are now required only for the
+  Jellyfin backend.
+- `last_run.txt` records `run_failed=1` when a run aborted, so monitoring can
+  tell an aborted run from a quiet one.
+
+### Changed
+- **Breaking:** Last.fm is gone. Since 2026-12-01 Last.fm answers read
+  requests only for API keys of paying Pro accounts, so every run failed for
+  every artist and the playlists stopped changing. `LASTFM_API_KEY` is no
+  longer read; a leftover value is ignored.
+- Top tracks come from Deezer, which needs no account or key. With the new,
+  optional `LISTENBRAINZ_TOKEN` (free ListenBrainz account) ListenBrainz ranks
+  them by all-time listens, looked up by the artist's MusicBrainz id; Deezer
+  stands in for an artist ListenBrainz knows too little (no id, no data, a
+  namesake's id, or fewer than half of the local songs matched), if it matches
+  more. The two lists are never mixed.
+- `topsongs-missing` and the dashboard's Missing view take discographies from
+  MusicBrainz: studio albums and EPs by their recorded release type instead of
+  guessed from titles, with release years, and per album the tracklist most
+  editions share, without bonus DVDs or video tracks. An artist whose
+  MusicBrainz id belongs to a namesake is reported instead of compared; one
+  without an id is looked up by its exact name or alias, and reported if
+  MusicBrainz knows several artists of that name. A track counts as owned
+  without a leading label MusicBrainz keeps in the title ("Chapter IV: In a
+  Fullmoon Procession"), if the library has it on the same album.
+  Discographies are cached for 90 days; caches from earlier versions are not
+  reused.
+- New optional `MUSICBRAINZ_CONTACT`: the contact sent to MusicBrainz in the
+  User-Agent, by default the project URL.
+- Command-line help, messages and the dashboard name the music server instead
+  of Jellyfin; the dashboard's status shows which server it reaches
+  (`Navidrome · 4 users`).
+
+### Fixed
+- With `RUN_ON_STARTUP=true`, a startup run that failed for even one artist
+  stopped the container, which then restarted into the same run. The failure
+  is now only reported, and the dashboard and nightly job start regardless.
+- The container's nightly job runs in `/app` again. cron started it in root's
+  home, so a relative `STATE_DIR` (the default `./state`) pointed into the
+  container instead of the mounted state volume: `last_run.txt`, the run lock
+  and caches of nightly runs were lost on restart and the dashboard showed the
+  last run started from it.
+
 ## [0.3.1] - 2026-10-26
 
 ### Changed
@@ -194,6 +253,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   also runnable as a plain Python CLI.
 - Allow/deny filters for artists, users, and library paths.
 
+[0.4.0]: https://github.com/np6126/topsongs/releases/tag/v0.4.0
 [0.3.1]: https://github.com/np6126/topsongs/releases/tag/v0.3.1
 [0.3.0]: https://github.com/np6126/topsongs/releases/tag/v0.3.0
 [0.2.6]: https://github.com/np6126/topsongs/releases/tag/v0.2.6

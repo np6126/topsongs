@@ -45,6 +45,15 @@ def ascii_fold(value: str) -> str:
     return "".join(ch for ch in normalized if not unicodedata.combining(ch))
 
 
+def name_key(title: str) -> str:
+    """Comparison key for a song title or artist name.
+
+    The normalized form, or the casefolded text when that is empty: names
+    without Latin letters or digits (Кино, إليسا) must not all share one key.
+    """
+    return normalize_name(title) or title.casefold()
+
+
 def normalize_name(value: str) -> str:
     text = ascii_fold(value).lower().strip()
     for pattern in STRIP_PATTERNS:

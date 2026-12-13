@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# topsongs-missing wrapper — list an artist's songs missing from Jellyfin.
+# topsongs-missing wrapper — list an artist's songs missing from the library.
 #
 # Runs the in-container `topsongs-missing` CLI: compares local tracks against the
-# Last.fm discography and prints the gap. Run from this deploy dir (next to
+# MusicBrainz discography and prints the gap. Run from this deploy dir (next to
 # docker-compose.yml).
 #
 # Usage:

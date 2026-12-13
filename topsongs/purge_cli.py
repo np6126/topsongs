@@ -1,7 +1,7 @@
 """topsongs-purge — delete all playlists of the nightly run for every user.
 
 Deletes the playlists the nightly run owns, tagged PLAYLIST_MANAGED_TAG, or
-with --prefix every playlist whose name starts with it, across ALL Jellyfin
+with --prefix every playlist whose name starts with it, across ALL
 users. Live playlists are never deleted. Refuses an empty prefix (that would
 match every playlist).
 Use --dry-run to preview; deletion asks for confirmation unless --yes. See
@@ -25,6 +25,7 @@ from . import i18n
 from .config import Settings
 from .i18n import t, tn
 from .jellyfin import JellyfinClient
+from .library import library_client
 from .logging_setup import configure_logging
 from .models import JellyfinPlaylist, JellyfinUser
 from .ownership import is_live, is_nightly
@@ -50,7 +51,7 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="topsongs-purge",
         description=t(
             "Deletes the nightly run's playlists (recognized by the PLAYLIST_MANAGED_TAG "
-            "tag) for ALL Jellyfin users. Never live playlists."
+            "tag) for ALL users. Never live playlists."
         ),
     )
     parser.add_argument(
@@ -185,13 +186,7 @@ def main(argv: list[str] | None = None) -> int:
         console.print(f"[red]{exc} {t('Aborted.')}[/]")
         return 1
 
-    with JellyfinClient(
-        base_url=settings.jellyfin_url,
-        api_key=settings.jellyfin_api_key,
-        timeout_seconds=settings.request_timeout_seconds,
-        max_retries=settings.request_max_retries,
-        retry_backoff_seconds=settings.retry_backoff_seconds,
-    ) as jellyfin:
+    with library_client(settings) as jellyfin:
         return _purge(args, settings, console, jellyfin, selection)
 
 
@@ -205,7 +200,7 @@ def _purge(
     try:
         users = jellyfin.get_users()
     except Exception as exc:  # noqa: BLE001 - surface a clean message, not a traceback
-        console.print(f"[red]{t('Jellyfin is not reachable:')}[/] {escape(str(exc))}")
+        console.print(f"[red]{t('The music server is not reachable:')}[/] {escape(str(exc))}")
         return 1
 
     described, selects = selection

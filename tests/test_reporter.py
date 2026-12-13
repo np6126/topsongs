@@ -8,7 +8,7 @@ def test_last_run_includes_unmatched_counts_and_details(tmp_path) -> None:
     report = RunReport(
         started_at=datetime(2026, 5, 3, 10, 0, tzinfo=timezone.utc),
         finished_at=datetime(2026, 5, 3, 10, 1, tzinfo=timezone.utc),
-        provider="lastfm",
+        provider="deezer",
         user_count_seen=2,
         targeted_user_count=2,
         artist_count_seen=2,
@@ -28,7 +28,7 @@ def test_last_run_includes_unmatched_counts_and_details(tmp_path) -> None:
                         artist="Powerwolf",
                         local_track_count=11,
                         eligible=True,
-                        provider="lastfm",
+                        provider="deezer",
                         unmatched_local_tracks=["Sanctified with Dynamite"],
                     )
                 ],
@@ -45,7 +45,7 @@ def test_last_run_includes_unmatched_counts_and_details(tmp_path) -> None:
                         artist="Powerwolf",
                         local_track_count=11,
                         eligible=True,
-                        provider="lastfm",
+                        provider="deezer",
                         unmatched_local_tracks=["Sanctified with Dynamite"],
                     )
                 ],
@@ -69,7 +69,7 @@ def test_last_run_splits_duplicate_and_genuine_gap_counts(tmp_path) -> None:
     report = RunReport(
         started_at=datetime(2026, 5, 3, 10, 0, tzinfo=timezone.utc),
         finished_at=datetime(2026, 5, 3, 10, 1, tzinfo=timezone.utc),
-        provider="lastfm",
+        provider="deezer",
         user_count_seen=1,
         targeted_user_count=1,
         artist_count_seen=1,
@@ -89,7 +89,7 @@ def test_last_run_splits_duplicate_and_genuine_gap_counts(tmp_path) -> None:
                         artist="Nightwish",
                         local_track_count=20,
                         eligible=True,
-                        provider="lastfm",
+                        provider="deezer",
                         unmatched_local_tracks=["Lappi, Pt. I"],
                         duplicate_local_tracks=["Wishmaster (Live)", "Amaranth (1)"],
                     )
@@ -112,10 +112,18 @@ def test_last_run_splits_duplicate_and_genuine_gap_counts(tmp_path) -> None:
 
 
 def test_last_run_omits_duplicate_block_when_empty(tmp_path) -> None:
-    report = RunReport.empty("lastfm")
+    report = RunReport.empty("deezer")
 
     path = Reporter(tmp_path).write(report)
 
     text = path.read_text(encoding="utf-8")
     assert "duplicate_local_track_count=0" in text
     assert "duplicate_local_tracks:" not in text
+
+
+def test_last_run_records_whether_the_run_aborted(tmp_path) -> None:
+    report = RunReport.empty("deezer")
+    assert "run_failed=0" in Reporter(tmp_path).write(report).read_text(encoding="utf-8")
+
+    report.run_failed = True
+    assert "run_failed=1" in Reporter(tmp_path).write(report).read_text(encoding="utf-8")

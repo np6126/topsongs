@@ -9,6 +9,6 @@ def configure_logging(level: str) -> None:
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
         handlers=[logging.StreamHandler()],
     )
-    # httpx logs every request at INFO. The Jellyfin and Last.fm clients already
+    # httpx logs every request at INFO. The topsongs clients already
     # log their own requests at DEBUG, so keep only httpx warnings and errors.
     logging.getLogger("httpx").setLevel(logging.WARNING)

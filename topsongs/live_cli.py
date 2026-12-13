@@ -1,4 +1,4 @@
-"""topsongs-live — a concert, or a mix of the last concerts, as a Jellyfin playlist.
+"""topsongs-live — a concert, or a mix of the last concerts, as a playlist.
 
 Reads the artist's setlists from setlist.fm (SETLISTFM_API_KEY) and builds a
 playlist from the songs in your library. One concert keeps its running order; a
@@ -29,7 +29,7 @@ from . import i18n, live
 from .config import Settings
 from .filters import UserFilter
 from .i18n import t, tn
-from .jellyfin import JellyfinClient
+from .library import library_client
 from .logging_setup import configure_logging
 from .missing_cli import _select_user
 from .models import Concert, JellyfinUser, LiveMix
@@ -42,7 +42,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="topsongs-live",
         description=t(
-            "Creates a Jellyfin playlist from a concert or a mix of the last concerts "
+            "Creates a playlist from a concert or a mix of the last concerts "
             "(setlist.fm). Never deletes or replaces anything."
         ),
     )
@@ -100,7 +100,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--user",
         action="append",
         help=t(
-            "Jellyfin user to create the playlist for; repeat or separate with commas for "
+            "User to create the playlist for; repeat or separate with commas for "
             "several. Default: the first active user."
         ),
     )
@@ -157,13 +157,7 @@ def main(argv: list[str] | None = None) -> int:
     console = Console()
 
     try:
-        with JellyfinClient(
-            base_url=settings.jellyfin_url,
-            api_key=settings.jellyfin_api_key,
-            timeout_seconds=settings.request_timeout_seconds,
-            max_retries=settings.request_max_retries,
-            retry_backoff_seconds=settings.retry_backoff_seconds,
-        ) as jellyfin, live.setlistfm_client(settings) as setlistfm:
+        with library_client(settings) as jellyfin, live.setlistfm_client(settings) as setlistfm:
             return _run(args, settings, console, jellyfin, setlistfm)
     except live.ArtistChoiceNeeded as exc:
         console.print(f"[yellow]{escape(str(exc))}[/] {t('Choose one with --mbid:')}")
@@ -189,12 +183,12 @@ def _recipients(users: list[JellyfinUser], settings: Settings, args) -> list[Jel
                 raise live.LiveError(
                     t("User '{name}' not found or disabled.", name=name)
                     if name
-                    else t("No matching Jellyfin user found.")
+                    else t("No matching user found.")
                 )
             if user not in chosen:
                 chosen.append(user)
     if not chosen:
-        raise live.LiveError(t("No matching Jellyfin user found."))
+        raise live.LiveError(t("No matching user found."))
     return chosen
 
 
@@ -202,7 +196,7 @@ def _run(args, settings: Settings, console: Console, jellyfin, setlistfm) -> int
     try:
         users = jellyfin.get_users()
     except Exception as exc:  # noqa: BLE001 - clean message, not a traceback
-        console.print(f"[red]{t('Jellyfin is not reachable:')}[/] {escape(str(exc))}")
+        console.print(f"[red]{t('The music server is not reachable:')}[/] {escape(str(exc))}")
         return 1
     recipients = _recipients(users, settings, args)
     user = recipients[0]

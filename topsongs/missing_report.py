@@ -62,7 +62,7 @@ def render_artist_gap(console: Console, gap: ArtistGap) -> None:
             Text.assemble(
                 ("• ", "dim"),
                 (gap.artist_name, "bold"),
-                (f"  — {t('no albums found on Last.fm')}", "dim"),
+                (f"  — {t('no albums found on MusicBrainz')}", "dim"),
             )
         )
         console.print()

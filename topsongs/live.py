@@ -1,4 +1,4 @@
-"""Live playlists: one concert, or a mix of several, from setlist.fm as a Jellyfin playlist.
+"""Live playlists: one concert, or a mix of several, from setlist.fm as a playlist.
 
 Built on request only, by ``topsongs-live`` and the dashboard's Live view. Each
 carries the live tag, so the nightly run, purge and prune leave it alone.
@@ -64,7 +64,7 @@ class ArtistChoiceNeeded(LiveError):
 @dataclass
 class LibraryArtist:
     name: str
-    # Every Jellyfin artist with this name; Jellyfin can split a band into
+    # Every library artist with this name; Jellyfin can split a band into
     # spelling variants that each hold part of the tracks.
     artists: list[JellyfinArtist] = field(default_factory=list)
 
@@ -234,7 +234,7 @@ def build_mix(concerts: list[Concert], min_share: float) -> tuple[list[MixSong],
 
 
 def match_library(songs: list[MixSong], local_tracks: list[JellyfinTrack]) -> None:
-    """Set each song's Jellyfin track, with the same matching as the nightly run."""
+    """Set each song's library track, with the same matching as the nightly run."""
     provider_tracks = [
         ProviderTrack(title=song.title, rank=rank) for rank, song in enumerate(songs, start=1)
     ]

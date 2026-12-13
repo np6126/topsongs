@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from topsongs import library
 from topsongs.models import Concert, ConcertFilter, ConcertSong, JellyfinUser, JellyfinUserPolicy
 
 
@@ -29,9 +30,11 @@ class ClientCM:
 class SettingsStub:
     """The settings the CLIs and the web services read, with test values."""
 
+    library_backend = "jellyfin"
     jellyfin_url = "http://jellyfin:8096"
     jellyfin_api_key = "jellyfin-key"
-    lastfm_api_key = "lastfm-key"
+    listenbrainz_token: str | None = None
+    musicbrainz_contact = "https://example.org/topsongs"
     setlistfm_api_key = "setlistfm-key"
     request_timeout_seconds = 20
     request_max_retries = 2
@@ -59,7 +62,7 @@ def wire_cli(monkeypatch, cli_module, tmp_path, jellyfin, **overrides) -> None:
     """Point a CLI module at stub settings (state in tmp_path) and a stub Jellyfin client."""
     settings_cls = type("Settings", (SettingsStub,), {"state_dir": tmp_path, **overrides})
     monkeypatch.setattr(cli_module, "Settings", settings_cls)
-    monkeypatch.setattr(cli_module, "JellyfinClient", jellyfin)
+    monkeypatch.setattr(library, "JellyfinClient", jellyfin)
     monkeypatch.setattr(cli_module, "configure_logging", lambda level: None)
 
 

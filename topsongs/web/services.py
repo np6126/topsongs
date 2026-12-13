@@ -1,6 +1,6 @@
 """Business logic for the web API, built on the same code paths as the CLIs.
 
-Every Jellyfin-touching operation here reuses the existing CLI helpers
+Every operation on the music server here reuses the existing CLI helpers
 (``purge_cli``, ``prune_cli``, ``missing_cli``) so the web UI and the command
 line can never drift apart. The functions return plain dicts ready to be
 serialised as JSON.
@@ -23,14 +23,15 @@ from ..discography import DiscographyCache
 from ..filters import UserFilter
 from ..i18n import t
 from ..jellyfin import JellyfinClient
+from ..library import library_client
 from ..models import AlbumGap, ArtistGap, Concert, JellyfinUser, MixSong
 from ..normalize import normalize_name
 from ..ownership import is_live
-from ..providers.lastfm import LastFmProvider
+from ..providers import MusicBrainzDiscography, musicbrainz_client
 from ..providers.setlistfm import SetlistFmClient
 
 # Settings fields that must never be sent to the browser in clear text.
-_SECRET_FIELDS = {"jellyfin_api_key", "lastfm_api_key", "setlistfm_api_key"}
+_SECRET_FIELDS = {"jellyfin_api_key", "listenbrainz_token", "setlistfm_api_key"}
 
 # A Console that renders nowhere — the reused CLI helpers print progress to it,
 # but the web layer wants their return values, not their terminal output.
@@ -50,13 +51,7 @@ def get_settings() -> Settings:
 
 @contextmanager
 def _jellyfin(settings: Settings, *, timeout: float | None = None):
-    client = JellyfinClient(
-        base_url=settings.jellyfin_url,
-        api_key=settings.jellyfin_api_key,
-        timeout_seconds=timeout if timeout is not None else settings.request_timeout_seconds,
-        max_retries=settings.request_max_retries,
-        retry_backoff_seconds=settings.retry_backoff_seconds,
-    )
+    client = library_client(settings, timeout=timeout)
     try:
         yield client
     finally:
@@ -103,7 +98,7 @@ def status_payload() -> dict:
         "next_run": _next_cron_run(schedule),
         "lock": _lock_status(settings),
         "last_run": _parse_last_run(settings),
-        "jellyfin": _ping_jellyfin(settings),
+        "library": _ping_library(settings),
     }
 
 
@@ -144,13 +139,14 @@ def _next_cron_run(schedule: str) -> dict | None:
     }
 
 
-def _ping_jellyfin(settings: Settings) -> dict:
+def _ping_library(settings: Settings) -> dict:
+    server = settings.library_backend.capitalize()
     try:
         with _jellyfin(settings, timeout=5.0) as client:
             users = client.get_users()
-        return {"reachable": True, "user_count": len(users)}
+        return {"server": server, "reachable": True, "user_count": len(users)}
     except Exception as exc:  # noqa: BLE001 - a dead server must not 500 the dashboard
-        return {"reachable": False, "error": str(exc)}
+        return {"server": server, "reachable": False, "error": str(exc)}
 
 
 def config_view() -> dict:
@@ -183,7 +179,7 @@ def artist_names() -> dict:
 
     Served from the on-disk cache while it is younger than an hour; after that
     the default user's library artists are fetched again, so new artists show
-    up. When Jellyfin cannot be reached, an older cache still serves.
+    up. When the music server cannot be reached, an older cache still serves.
     """
     settings = get_settings()
     path = _artist_cache_path(settings)
@@ -232,16 +228,10 @@ def run_missing(artist: str | None, user: str | None, all_types: bool, no_cache:
                 missing_cli._CACHE_TTL_DAYS * 86400,
             )
         )
-        with LastFmProvider(
-            api_key=settings.lastfm_api_key,
-            timeout_seconds=settings.request_timeout_seconds,
-            max_retries=settings.request_max_retries,
-            retry_backoff_seconds=settings.retry_backoff_seconds,
-            min_request_interval=missing_cli._REQUEST_INTERVAL_SECONDS,
-        ) as provider:
+        with musicbrainz_client(settings) as musicbrainz:
             ctx = missing_cli._ScanContext(
                 jellyfin=jellyfin,
-                provider=provider,
+                provider=MusicBrainzDiscography(musicbrainz),
                 cache=cache,
                 user_id=selected.id,
                 include_all_types=all_types,
@@ -423,7 +413,7 @@ _setlistfm: SetlistFmClient | None = None
 _setlistfm_lock = threading.Lock()
 
 # User, artist and their filtered tracks per (user, artist) for 10 minutes, so
-# each click in the Live view's preview does not query Jellyfin again.
+# each click in the Live view's preview does not query the music server again.
 _LIBRARY_TTL_SECONDS = 600
 _library_cache: dict[tuple[str, str], tuple[float, JellyfinUser, live.LibraryArtist, list]] = {}
 _library_lock = threading.Lock()
@@ -443,7 +433,7 @@ def _select_user_or_fail(jellyfin: JellyfinClient, settings: Settings, name: str
         raise ConfigError(
             t("User '{name}' not found or disabled.", name=name)
             if name
-            else t("No matching Jellyfin user found.")
+            else t("No matching user found.")
         )
     return selected
 

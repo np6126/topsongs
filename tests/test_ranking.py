@@ -25,7 +25,7 @@ def _ids(matches: list[TrackMatch]) -> list[str]:
     return [match.jellyfin_item_id for match in matches]
 
 
-def test_weight_zero_keeps_lastfm_order() -> None:
+def test_weight_zero_keeps_provider_order() -> None:
     matches = [_match("a", play_count=0), _match("b", play_count=100)]
 
     assert _ids(rerank_matches(matches, weight=0.0)) == ["a", "b"]
@@ -42,7 +42,7 @@ def test_empty_list_is_returned_unchanged() -> None:
 
 
 def test_heavily_played_low_ranked_track_moves_to_top() -> None:
-    # "a" is the Last.fm #1, "e" is last; the user only ever plays "e".
+    # "a" is the provider's #1, "e" is last; the user only ever plays "e".
     matches = [
         _match("a"),
         _match("b"),
@@ -54,7 +54,7 @@ def test_heavily_played_low_ranked_track_moves_to_top() -> None:
     assert _ids(rerank_matches(matches, weight=0.6))[0] == "e"
 
 
-def test_no_plays_anywhere_falls_back_to_lastfm_order() -> None:
+def test_no_plays_anywhere_falls_back_to_provider_order() -> None:
     matches = [_match("a"), _match("b"), _match("c")]
 
     assert _ids(rerank_matches(matches, weight=1.0)) == ["a", "b", "c"]
@@ -67,9 +67,9 @@ def test_favorite_bonus_lifts_an_otherwise_unplayed_track() -> None:
     assert _ids(rerank_matches(matches, weight=1.0))[0] == "c"
 
 
-def test_equal_personal_scores_keep_lastfm_order() -> None:
+def test_equal_personal_scores_keep_provider_order() -> None:
     # Identical play counts and weight=1.0 -> equal blended scores; the stable
-    # sort must preserve the incoming Last.fm order.
+    # sort must preserve the incoming provider order.
     matches = [
         _match("a", play_count=5),
         _match("b", play_count=5),
@@ -80,7 +80,7 @@ def test_equal_personal_scores_keep_lastfm_order() -> None:
 
 
 def test_modest_plays_do_not_overturn_a_top_hit() -> None:
-    # The Last.fm #1 is also the most-played track; a mid-list track with only
+    # The provider's #1 is also the most-played track; a mid-list track with only
     # a couple of plays should not leapfrog it at a moderate weight.
     matches = [
         _match("hit", play_count=8),
@@ -94,7 +94,7 @@ def test_modest_plays_do_not_overturn_a_top_hit() -> None:
 
 
 def test_recency_bonus_lifts_a_new_release_even_without_personalization() -> None:
-    # Last.fm scores 1, .75, .5, .25, 0; the bonus lifts "new" from 0 to .3,
+    # Provider scores 1, .75, .5, .25, 0; the bonus lifts "new" from 0 to .3,
     # past "d" but not past "c".
     matches = [_match("a"), _match("b"), _match("c"), _match("d"), _match("new", year=2026)]
 
@@ -115,7 +115,7 @@ def test_recency_bonus_lifts_a_new_release_even_without_personalization() -> Non
     ],
 )
 def test_recency_bonus_fades_over_three_years(year: int | None, lifted: bool) -> None:
-    # Last.fm scores 1, .5, 0: "new" needs more than .5 to pass "b".
+    # Provider scores 1, .5, 0: "new" needs more than .5 to pass "b".
     matches = [_match("a"), _match("b"), _match("new", year=year)]
 
     reranked = rerank_matches(matches, weight=0.0, recency_bonus=0.9, current_year=2026)

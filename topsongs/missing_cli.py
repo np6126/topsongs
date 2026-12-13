@@ -1,8 +1,8 @@
-"""topsongs-missing — show which of an artist's songs are missing from Jellyfin.
+"""topsongs-missing — show which of an artist's songs are missing from the library.
 
-Compares each artist's local Jellyfin tracks against their Last.fm discography
-and prints the gap. With no artist argument it checks every artist in the
-library; results use a 30-day discography cache in the state dir.
+Compares each artist's tracks on the music server against their MusicBrainz
+discography and prints the gap. With no artist argument it checks every artist
+in the library; results use a 90-day discography cache in the state dir.
 
     topsongs-missing "Metallica"
     topsongs-missing --user Alice --all-types --no-cache
@@ -23,17 +23,17 @@ from .discography import DiscographyCache, compute_artist_gap
 from .filters import NameFilter, UserFilter
 from .i18n import t, tn
 from .jellyfin import JellyfinClient
+from .library import library_client
 from .logging_setup import configure_logging
 from .missing_report import render_artist_gap, render_grand_total
 from .models import ArtistGap, JellyfinArtist, JellyfinUser
 from .normalize import normalize_name
-from .providers.lastfm import LastFmError, LastFmProvider
+from .providers import MusicBrainzDiscography, ProviderError, musicbrainz_client
 
 logger = logging.getLogger(__name__)
 
-_CACHE_TTL_DAYS = 30
-# Last.fm publishes no hard rate limit; ~5 requests/second is the safe norm.
-_REQUEST_INTERVAL_SECONDS = 0.2
+# Discographies change rarely, and MusicBrainz allows one request a second.
+_CACHE_TTL_DAYS = 90
 
 
 @dataclass(frozen=True)
@@ -41,7 +41,7 @@ class _ScanContext:
     """Run-constant collaborators shared across every artist in one scan."""
 
     jellyfin: JellyfinClient
-    provider: LastFmProvider
+    provider: MusicBrainzDiscography
     cache: DiscographyCache | None
     user_id: str
     include_all_types: bool
@@ -51,7 +51,7 @@ class _ScanContext:
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="topsongs-missing",
-        description=t("Shows which songs of an artist are missing from the Jellyfin library."),
+        description=t("Shows which songs of an artist are missing from the library."),
     )
     parser.add_argument(
         "artist",
@@ -60,7 +60,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--user",
-        help=t("Jellyfin user whose library is checked. Default: the first active one."),
+        help=t("User whose library is checked. Default: the first active one."),
     )
     parser.add_argument(
         "--all-types",
@@ -70,7 +70,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--no-cache",
         action="store_true",
-        help=t("Ignore the discography cache and load fresh from Last.fm."),
+        help=t("Ignore the discography cache and load fresh from MusicBrainz."),
     )
     return parser
 
@@ -106,22 +106,24 @@ def _select_artists(
 def _gap_for_artist(ctx: _ScanContext, artist: JellyfinArtist) -> ArtistGap:
     try:
         local_tracks = ctx.jellyfin.get_tracks_for_artist(ctx.user_id, artist)
-    except Exception as exc:  # noqa: BLE001 - report any Jellyfin failure per artist
-        return ArtistGap(artist_name=artist.name, error=t("Jellyfin error: {error}", error=exc))
+    except Exception as exc:  # noqa: BLE001 - report any music server failure per artist
+        return ArtistGap(artist_name=artist.name, error=t("Music server error: {error}", error=exc))
 
     scope = "all" if ctx.include_all_types else "studio"
-    discography = ctx.cache.get(artist.name, scope) if ctx.cache is not None else None
+    discography = ctx.cache.get(artist, scope) if ctx.cache is not None else None
     if discography is None:
         try:
             loading = t("Loading discography: {artist}…", artist=escape(artist.name))
             with ctx.console.status(f"[dim]{loading}[/]"):
                 discography = ctx.provider.get_discography(
-                    artist.name, include_all_types=ctx.include_all_types
+                    artist, include_all_types=ctx.include_all_types
                 )
-        except LastFmError as exc:
-            return ArtistGap(artist_name=artist.name, error=t("Last.fm error: {error}", error=exc))
+        except ProviderError as exc:
+            return ArtistGap(
+                artist_name=artist.name, error=t("MusicBrainz error: {error}", error=exc)
+            )
         if ctx.cache is not None:
-            ctx.cache.put(artist.name, scope, discography)
+            ctx.cache.put(artist, scope, discography)
 
     return compute_artist_gap(artist.name, local_tracks, discography)
 
@@ -134,21 +136,9 @@ def main(argv: list[str] | None = None) -> int:
     configure_logging(settings.log_level)
     console = Console()
 
-    with JellyfinClient(
-        base_url=settings.jellyfin_url,
-        api_key=settings.jellyfin_api_key,
-        timeout_seconds=settings.request_timeout_seconds,
-        max_retries=settings.request_max_retries,
-        retry_backoff_seconds=settings.retry_backoff_seconds,
-    ) as jellyfin:
-        with LastFmProvider(
-            api_key=settings.lastfm_api_key,
-            timeout_seconds=settings.request_timeout_seconds,
-            max_retries=settings.request_max_retries,
-            retry_backoff_seconds=settings.retry_backoff_seconds,
-            min_request_interval=_REQUEST_INTERVAL_SECONDS,
-        ) as provider:
-            return _scan(args, settings, console, jellyfin, provider)
+    with library_client(settings) as jellyfin:
+        with musicbrainz_client(settings) as musicbrainz:
+            return _scan(args, settings, console, jellyfin, MusicBrainzDiscography(musicbrainz))
 
 
 def _scan(
@@ -156,12 +146,12 @@ def _scan(
     settings: Settings,
     console: Console,
     jellyfin: JellyfinClient,
-    provider: LastFmProvider,
+    provider: MusicBrainzDiscography,
 ) -> int:
     try:
         users = jellyfin.get_users()
     except Exception as exc:  # noqa: BLE001 - surface a clean message, not a traceback
-        console.print(f"[red]{t('Jellyfin is not reachable:')}[/] {escape(str(exc))}")
+        console.print(f"[red]{t('The music server is not reachable:')}[/] {escape(str(exc))}")
         return 1
 
     user = _select_user(users, settings, args.user)
@@ -170,7 +160,7 @@ def _scan(
             message = t("User '{name}' not found or disabled.", name=escape(args.user))
             console.print(f"[red]{message}[/]")
         else:
-            console.print(f"[red]{t('No matching Jellyfin user found.')}[/]")
+            console.print(f"[red]{t('No matching user found.')}[/]")
         return 1
 
     try:
@@ -201,8 +191,8 @@ def _scan(
     )
 
     checking = tn(
-        "Checking {count} artist for user {user} (source: Last.fm)…",
-        "Checking {count} artists for user {user} (source: Last.fm)…",
+        "Checking {count} artist for user {user} (source: MusicBrainz)…",
+        "Checking {count} artists for user {user} (source: MusicBrainz)…",
         len(artists),
         user=escape(user.name),
     )

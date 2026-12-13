@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # topsongs-purge wrapper — delete all topsongs-created playlists for every user.
 #
-# Runs the in-container `topsongs-purge` CLI: deletes every playlist whose name
-# starts with PLAYLIST_NAME_PREFIX (or --prefix), across ALL users. Run from this
+# Runs the in-container `topsongs-purge` CLI: deletes every playlist of the
+# nightly run (tagged PLAYLIST_MANAGED_TAG), or with --prefix every playlist whose
+# name starts with it, across ALL users. Never live playlists. Run from this
 # deploy dir (next to docker-compose.yml). Interactive: prompts unless --yes.
 #
 # Usage:

@@ -1,4 +1,4 @@
-"""HTTP plumbing shared by the Jellyfin, Last.fm and setlist.fm clients.
+"""HTTP plumbing shared by the clients of the music server and the metadata services.
 
 Which failures are worth sending again, the retry loop, and request spacing.
 Each client keeps only its own rules on top: what a status code means for its
@@ -65,8 +65,10 @@ def _is_retryable(exc: Exception, retry_statuses: frozenset[int]) -> bool:
 def _retry_after(exc: Exception) -> float | None:
     if not isinstance(exc, httpx.HTTPStatusError):
         return None
+    # Retry-After is the standard; ListenBrainz names its wait in X-RateLimit-Reset-In.
+    headers = exc.response.headers
     try:
-        seconds = float(exc.response.headers.get("Retry-After", ""))
+        seconds = float(headers.get("Retry-After") or headers.get("X-RateLimit-Reset-In") or "")
     except ValueError:
         return None
     return min(_MAX_RETRY_AFTER_SECONDS, max(0.0, seconds))

@@ -26,6 +26,7 @@ _INT_FIELDS = {
     "orphan_deleted_count",
     "failed_user_count",
     "failed_artist_count",
+    "run_failed",
     "unmatched_local_track_count",
     "duplicate_local_track_count",
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # topsongs-prune wrapper — keep a named allowlist of playlists, delete the rest.
 #
-# Runs the in-container `topsongs-prune` CLI against the live Jellyfin. Deletes
+# Runs the in-container `topsongs-prune` CLI against the music server. Deletes
 # every playlist (across ALL users) whose name is not in --keep, optionally
 # renaming the kept ones with --rename-prefix. Run from the deploy dir (next to
 # docker-compose.yml). Interactive: prompts for confirmation unless --yes.

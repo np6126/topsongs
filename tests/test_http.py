@@ -3,7 +3,6 @@ import pytest
 
 from topsongs.http import Throttle, send_with_retries
 from topsongs.jellyfin import JellyfinClient
-from topsongs.providers.lastfm import LastFmProvider, LastFmRateLimitError
 
 REQUEST = httpx.Request("GET", "http://x/")
 OK = httpx.Response(200, request=REQUEST)
@@ -124,14 +123,8 @@ def test_jellyfin_retries_server_errors_and_reports_the_final_failure(sleeps):
         client._get("/Users", {})
 
 
-def test_lastfm_rate_limit_is_not_retried(sleeps):
-    calls = []
-    provider = LastFmProvider(api_key="k")
-    provider._client = httpx.Client(
-        transport=httpx.MockTransport(lambda r: calls.append(1) or httpx.Response(429))
-    )
+def test_waits_as_long_as_x_ratelimit_reset_in_names(sleeps):
+    send = _sender(_status_error(429, headers={"X-RateLimit-Reset-In": "4"}), OK)
 
-    with pytest.raises(LastFmRateLimitError):
-        provider._request_json({"method": "x"}, "Artist")
-
-    assert len(calls) == 1 and sleeps == []
+    assert _retry(send, retry_statuses=frozenset({429})) is OK
+    assert sleeps == [4.0]

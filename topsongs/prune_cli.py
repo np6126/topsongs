@@ -1,6 +1,6 @@
 """topsongs-prune — keep a named allowlist of playlists, delete all the rest.
 
-Across ALL Jellyfin users this deletes every playlist whose name is not in
+Across ALL users this deletes every playlist whose name is not in
 ``--keep``, and optionally renames the kept ones with ``--rename-prefix``. It is
 the surgical counterpart to ``topsongs-purge`` (which deletes by name prefix):
 prune is "delete everything except these few".
@@ -32,6 +32,7 @@ from . import i18n
 from .config import Settings
 from .i18n import t, tn
 from .jellyfin import JellyfinClient
+from .library import library_client
 from .live import split_live
 from .logging_setup import configure_logging
 from .models import JellyfinUser
@@ -55,7 +56,7 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="topsongs-prune",
         description=t(
             "Keeps only the playlists named with --keep and deletes all others, across ALL "
-            "Jellyfin users. Kept ones can be renamed with --rename-prefix."
+            "users. Kept ones can be renamed with --rename-prefix."
         ),
     )
     parser.add_argument(
@@ -172,13 +173,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
-    with JellyfinClient(
-        base_url=settings.jellyfin_url,
-        api_key=settings.jellyfin_api_key,
-        timeout_seconds=settings.request_timeout_seconds,
-        max_retries=settings.request_max_retries,
-        retry_backoff_seconds=settings.retry_backoff_seconds,
-    ) as jellyfin:
+    with library_client(settings) as jellyfin:
         return _prune(args, keep, settings, console, jellyfin)
 
 
@@ -193,7 +188,7 @@ def _prune(
     try:
         users = jellyfin.get_users()
     except Exception as exc:  # noqa: BLE001 - clean message, not a traceback
-        console.print(f"[red]{t('Jellyfin is not reachable:')}[/] {escape(str(exc))}")
+        console.print(f"[red]{t('The music server is not reachable:')}[/] {escape(str(exc))}")
         return 1
 
     # Live playlists were made on request; prune never deletes or renames them.

@@ -1,34 +1,25 @@
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
-from fakes import ClientCM, wire_cli
+from fakes import wire_cli
 
 from topsongs import cli
 from topsongs.models import ArtistPlan, RunReport, UserPlan
 
 
-def test_main_passes_max_tracks_only_to_lastfm_provider(monkeypatch, tmp_path) -> None:
-    jellyfin_kwargs = {}
-    lastfm_kwargs = {}
-
-    class JellyfinClientStub(ClientCM):
-        def __init__(self, **kwargs) -> None:
-            jellyfin_kwargs.update(kwargs)
-
-    class LastFmProviderStub(ClientCM):
-        name = "lastfm"
-
-        def __init__(self, **kwargs) -> None:
-            lastfm_kwargs.update(kwargs)
+def test_main_hands_both_providers_to_the_planner(monkeypatch, tmp_path) -> None:
+    seen = {}
+    primary, fallback = SimpleNamespace(name="listenbrainz"), SimpleNamespace(name="deezer")
 
     class PlannerStub:
-        def __init__(self, settings, jellyfin, provider) -> None:
-            pass
+        def __init__(self, settings, jellyfin, provider, fallback_provider) -> None:
+            seen["providers"] = (provider, fallback_provider)
 
         def run(self) -> RunReport:
-            return RunReport.empty(provider="lastfm")
+            return RunReport.empty(provider="listenbrainz+deezer")
 
     class ReporterStub:
         def __init__(self, state_dir: Path) -> None:
@@ -37,22 +28,20 @@ def test_main_passes_max_tracks_only_to_lastfm_provider(monkeypatch, tmp_path) -
         def write(self, report: RunReport) -> Path:
             return tmp_path / "last_run.txt"
 
-    wire_cli(monkeypatch, cli, tmp_path, JellyfinClientStub)
-    monkeypatch.setattr(cli, "LastFmProvider", LastFmProviderStub)
+    wire_cli(monkeypatch, cli, tmp_path, MagicMock)
+    monkeypatch.setattr(cli, "top_tracks_providers", _providers(primary, fallback))
     monkeypatch.setattr(cli, "Planner", PlannerStub)
     monkeypatch.setattr(cli, "Reporter", ReporterStub)
     monkeypatch.setattr(cli, "acquire_run_lock", lambda state_dir: _NullContext())
 
     assert cli.main([]) == 0
-
-    assert "max_tracks" not in jellyfin_kwargs
-    assert lastfm_kwargs["max_tracks"] == 75
+    assert seen["providers"] == (primary, fallback)
 
 
 def test_unmatched_summary_logs_details(monkeypatch) -> None:
     logger = MagicMock()
     monkeypatch.setattr(cli, "logger", logger)
-    report = RunReport.empty(provider="lastfm")
+    report = RunReport.empty(provider="deezer")
     report.users = [
         UserPlan(
             user_id="u1",
@@ -66,7 +55,7 @@ def test_unmatched_summary_logs_details(monkeypatch) -> None:
                     artist="Powerwolf",
                     local_track_count=11,
                     eligible=True,
-                    provider="lastfm",
+                    provider="deezer",
                     unmatched_local_tracks=["Sanctified with Dynamite"],
                 )
             ],
@@ -83,7 +72,7 @@ def test_unmatched_summary_logs_details(monkeypatch) -> None:
                     artist="Powerwolf",
                     local_track_count=11,
                     eligible=True,
-                    provider="lastfm",
+                    provider="deezer",
                     unmatched_local_tracks=["Sanctified with Dynamite"],
                 )
             ],
@@ -114,11 +103,11 @@ def test_unmatched_summary_logs_details(monkeypatch) -> None:
 def test_main_returns_nonzero_when_artists_failed(monkeypatch, tmp_path) -> None:
     """Fix 2: non-zero exit code when failed_artist_count > 0."""
 
-    report = RunReport.empty(provider="lastfm")
+    report = RunReport.empty(provider="deezer")
     report = report.model_copy(update={"failed_artist_count": 1})
 
     class PlannerStub:
-        def __init__(self, settings, jellyfin, provider) -> None:
+        def __init__(self, settings, jellyfin, provider, fallback_provider) -> None:
             pass
 
         def run(self) -> RunReport:
@@ -132,7 +121,7 @@ def test_main_returns_nonzero_when_artists_failed(monkeypatch, tmp_path) -> None
             return tmp_path / "last_run.txt"
 
     wire_cli(monkeypatch, cli, tmp_path, MagicMock)
-    monkeypatch.setattr(cli, "LastFmProvider", MagicMock)
+    monkeypatch.setattr(cli, "top_tracks_providers", _providers())
     monkeypatch.setattr(cli, "Planner", PlannerStub)
     monkeypatch.setattr(cli, "Reporter", ReporterStub)
     monkeypatch.setattr(cli, "acquire_run_lock", lambda state_dir: _NullContext())
@@ -146,7 +135,7 @@ def test_main_writes_report_and_returns_nonzero_when_planner_raises(monkeypatch,
     written_reports = []
 
     class PlannerStub:
-        def __init__(self, settings, jellyfin, provider) -> None:
+        def __init__(self, settings, jellyfin, provider, fallback_provider) -> None:
             pass
 
         def run(self) -> RunReport:
@@ -161,7 +150,7 @@ def test_main_writes_report_and_returns_nonzero_when_planner_raises(monkeypatch,
             return tmp_path / "last_run.txt"
 
     wire_cli(monkeypatch, cli, tmp_path, MagicMock)
-    monkeypatch.setattr(cli, "LastFmProvider", MagicMock)
+    monkeypatch.setattr(cli, "top_tracks_providers", _providers())
     monkeypatch.setattr(cli, "Planner", PlannerStub)
     monkeypatch.setattr(cli, "Reporter", ReporterStub)
     monkeypatch.setattr(cli, "acquire_run_lock", lambda state_dir: _NullContext())
@@ -170,6 +159,7 @@ def test_main_writes_report_and_returns_nonzero_when_planner_raises(monkeypatch,
 
     assert result == 1
     assert len(written_reports) == 1
+    assert written_reports[0].run_failed is True
 
 
 def test_stale_lock_is_cleared_before_acquisition(tmp_path) -> None:
@@ -231,11 +221,11 @@ def test_dry_run_flag_reaches_the_planner(monkeypatch, tmp_path) -> None:
     seen = {}
 
     class PlannerStub:
-        def __init__(self, settings, jellyfin, provider) -> None:
+        def __init__(self, settings, jellyfin, provider, fallback_provider) -> None:
             seen["dry_run"] = settings.dry_run
 
         def run(self) -> RunReport:
-            return RunReport.empty(provider="lastfm")
+            return RunReport.empty(provider="deezer")
 
     class ReporterStub:
         def __init__(self, state_dir: Path) -> None:
@@ -245,7 +235,7 @@ def test_dry_run_flag_reaches_the_planner(monkeypatch, tmp_path) -> None:
             return tmp_path / "last_run.txt"
 
     wire_cli(monkeypatch, cli, tmp_path, MagicMock)
-    monkeypatch.setattr(cli, "LastFmProvider", MagicMock)
+    monkeypatch.setattr(cli, "top_tracks_providers", _providers())
     monkeypatch.setattr(cli, "Planner", PlannerStub)
     monkeypatch.setattr(cli, "Reporter", ReporterStub)
     monkeypatch.setattr(cli, "acquire_run_lock", lambda state_dir: _NullContext())
@@ -260,3 +250,13 @@ class _NullContext:
 
     def __exit__(self, exc_type, exc, traceback) -> None:
         return None
+
+
+def _providers(primary=None, fallback=None):
+    """Stand-in for cli.top_tracks_providers that yields fixed providers."""
+
+    @contextmanager
+    def build(settings):
+        yield primary or SimpleNamespace(name="deezer"), fallback
+
+    return build

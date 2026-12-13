@@ -266,6 +266,14 @@ select.search { appearance: none; cursor: pointer; padding-right: 30px;
   background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
   background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
 select.search option { background: #14142a; color: var(--txt); }
+/* artist suggestion list; the raised form row keeps it above the glass blocks below */
+.form-row:has(.suggest) { position: relative; z-index: 2; }
+.suggest { position: relative; flex: 1; display: flex; }
+.suggest-list { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 10; max-height: 280px; overflow-y: auto;
+  padding: 6px; border-radius: 12px; border: 1px solid var(--glass-brd); background: #14142a; box-shadow: var(--shadow); }
+.suggest-list button { display: block; width: 100%; padding: 9px 10px; border: none; border-radius: 8px; background: none;
+  color: var(--txt); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.suggest-list button:hover, .suggest-list button.on { background: rgba(255,255,255,0.08); }
 .live-form { flex-direction: column; align-items: stretch; }
 .live-form-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .live-quick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; color: var(--muted); font-size: 14px; }

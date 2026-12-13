@@ -1,7 +1,8 @@
-"""topsongs / run-topsongs — build the Last.fm-top-tracks playlists in Jellyfin.
+"""topsongs / run-topsongs — build the top-tracks playlists on the music server.
 
-The main entry point. For every targeted Jellyfin user it plans and creates one
-"Top Songs - <Artist>" playlist per eligible artist, replacing the previous run's
+The main entry point. For every targeted user of the music server (Jellyfin or
+Navidrome) it plans and creates one playlist per eligible artist, named after
+the artist (plus PLAYLIST_NAME_PREFIX), replacing the previous run's
 playlists and deleting orphaned ones. Everything else is configured via
 environment variables / appdata/.env (see topsongs.config.Settings); a run lock
 prevents overlapping runs.
@@ -24,11 +25,11 @@ from pathlib import Path
 from . import i18n
 from .config import Settings
 from .i18n import t
-from .jellyfin import JellyfinClient
+from .library import library_client
 from .logging_setup import configure_logging
 from .models import RunReport
 from .planner import Planner
-from .providers.lastfm import LastFmProvider
+from .providers import top_tracks_providers
 from .reporter import Reporter
 from .sanitize import sanitize_untrusted_text
 
@@ -91,8 +92,8 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="topsongs",
         description=t(
-            "Builds one playlist per artist for every Jellyfin user from the Last.fm top "
-            "tracks, replacing the playlists of the previous run. Configured through "
+            "Builds one playlist per artist for every user of the music server from the "
+            "artist's top tracks, replacing the playlists of the previous run. Configured through "
             "environment variables or appdata/.env."
         ),
         epilog=t("Also available as run-topsongs."),
@@ -101,7 +102,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--dry-run",
         action="store_true",
         help=t(
-            "Only plan and log the run, without changing playlists in Jellyfin. "
+            "Only plan and log the run, without changing playlists on the music server. "
             "Overrides DRY_RUN from the configuration."
         ),
     )
@@ -118,36 +119,27 @@ def main(argv: list[str] | None = None) -> int:
     configure_logging(settings.log_level)
     logger.info("event=start state_dir=%s dry_run=%s", settings.state_dir, settings.dry_run)
 
-    run_failed = False
     report = RunReport.empty(provider="unknown")
     try:
         with acquire_run_lock(settings.state_dir):
-            # Nested with-blocks (not the comma form): if the LastFmProvider
-            # constructor raised, a comma-form `with` would leak the already
-            # constructed JellyfinClient — nesting closes it on the way out.
-            with JellyfinClient(
-                base_url=settings.jellyfin_url,
-                api_key=settings.jellyfin_api_key,
-                timeout_seconds=settings.request_timeout_seconds,
-                max_retries=settings.request_max_retries,
-                retry_backoff_seconds=settings.retry_backoff_seconds,
-            ) as jellyfin:
-                with LastFmProvider(
-                    api_key=settings.lastfm_api_key,
-                    timeout_seconds=settings.request_timeout_seconds,
-                    max_retries=settings.request_max_retries,
-                    retry_backoff_seconds=settings.retry_backoff_seconds,
-                    max_tracks=settings.max_provider_tracks,
-                    min_request_interval=settings.min_request_interval,
-                ) as provider:
-                    planner = Planner(settings=settings, jellyfin=jellyfin, provider=provider)
+            # Nested with-blocks (not the comma form): if building the providers
+            # raised, a comma-form `with` would leak the already constructed
+            # library client — nesting closes it on the way out.
+            with library_client(settings) as jellyfin:
+                with top_tracks_providers(settings) as (provider, fallback_provider):
+                    planner = Planner(
+                        settings=settings,
+                        jellyfin=jellyfin,
+                        provider=provider,
+                        fallback_provider=fallback_provider,
+                    )
                     report = planner.run()
     except RunAlreadyActiveError as exc:
         logger.warning("event=skip reason=run_lock error=%s", exc)
         return 0
     except Exception as exc:
         logger.exception("event=run_failed error=%s", exc)
-        run_failed = True
+        report.run_failed = True
 
     reporter = Reporter(settings.state_dir)
     last_run_path = reporter.write(report)
@@ -170,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     _log_unmatched_summary(report)
 
-    if run_failed or report.failed_user_count or report.failed_artist_count:
+    if report.run_failed or report.failed_user_count or report.failed_artist_count:
         return 1
     return 0
 

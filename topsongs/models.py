@@ -107,7 +107,7 @@ class ArtistPlan(BaseModel):
     provider_tracks: list[ProviderTrack] = Field(default_factory=list)
     matched_tracks: list[TrackMatch] = Field(default_factory=list)
     # Local tracks with no provider match whose title is *not* already present
-    # in the playlist: genuine gaps in Last.fm's top tracks, plus distinct
+    # in the playlist: genuine gaps in the provider's top tracks, plus distinct
     # editions (live/remaster/demo) of an included song.
     unmatched_local_tracks: list[str] = Field(default_factory=list)
     # Local tracks dropped from the appended block because an identically-titled
@@ -271,6 +271,8 @@ class RunReport(BaseModel):
     orphan_deleted_count: int = 0
     failed_user_count: int = 0
     failed_artist_count: int = 0
+    # The run aborted with an exception; the counts above are then incomplete.
+    run_failed: bool = False
     users: list[UserPlan]
 
     @property

@@ -2,7 +2,7 @@
 # topsongs-live wrapper — a concert, or a mix of the last concerts, as a playlist.
 #
 # Runs the in-container `topsongs-live` CLI: reads the artist's setlists from
-# setlist.fm (SETLISTFM_API_KEY) and creates a Jellyfin playlist from the songs in
+# setlist.fm (SETLISTFM_API_KEY) and creates a playlist from the songs in
 # the library. It only creates playlists, never replaces or deletes one. Run from
 # this deploy dir (next to docker-compose.yml).
 #

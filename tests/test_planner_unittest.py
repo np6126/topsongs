@@ -131,11 +131,12 @@ class LibraryPathFilterTests(unittest.TestCase):
         provider.get_top_tracks.return_value = [ProviderTrack(title="Army of the Night", rank=1)]
         planner = Planner(SettingsStub(), jellyfin=None, provider=provider)
 
-        first = planner._get_provider_tracks("Powerwolf")
-        second = planner._get_provider_tracks("Powerwolf")
+        artist = JellyfinArtist(id="a1", name="Powerwolf")
+        first = planner._get_provider_tracks(provider, artist)
+        second = planner._get_provider_tracks(provider, artist)
 
         self.assertEqual(first, second)
-        provider.get_top_tracks.assert_called_once_with("Powerwolf")
+        provider.get_top_tracks.assert_called_once_with(artist)
 
     def test_artist_failure_is_isolated(self) -> None:
         class JellyfinStub(TaggingStub):
@@ -149,7 +150,7 @@ class LibraryPathFilterTests(unittest.TestCase):
                 raise RuntimeError("track lookup failed")
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         planner = Planner(SettingsStub(), jellyfin=JellyfinStub(), provider=provider)
         user = JellyfinUser(id="u1", name="Alice", policy=JellyfinUserPolicy())
 
@@ -163,12 +164,12 @@ class LibraryPathFilterTests(unittest.TestCase):
         class PrefixedSettings(SettingsStub):
             playlist_name_prefix = "Best Of - "
 
-        planner = Planner(PrefixedSettings(), jellyfin=None, provider=MagicMock(name="lastfm"))
+        planner = Planner(PrefixedSettings(), jellyfin=None, provider=MagicMock(name="deezer"))
 
         self.assertEqual(planner._playlist_name("Powerwolf"), "Best Of - Powerwolf")
 
     def test_playlist_name_sanitizes_illegal_filename_chars(self) -> None:
-        planner = Planner(SettingsStub(), jellyfin=None, provider=MagicMock(name="lastfm"))
+        planner = Planner(SettingsStub(), jellyfin=None, provider=MagicMock(name="deezer"))
 
         self.assertEqual(planner._playlist_name("AC/DC"), "Top Songs - AC_DC")
 
@@ -204,7 +205,7 @@ class LibraryPathFilterTests(unittest.TestCase):
                 self.deleted_ids.append(playlist_id)
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         provider.get_top_tracks.return_value = [ProviderTrack(title="song1", rank=1)]
         jellyfin = JellyfinStub()
         planner = Planner(SettingsStub(), jellyfin=jellyfin, provider=provider)
@@ -238,7 +239,7 @@ class LibraryPathFilterTests(unittest.TestCase):
                 self.deleted_ids.append(playlist_id)
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         jellyfin = JellyfinStub()
         planner = Planner(PrefixedSettings(), jellyfin=jellyfin, provider=provider)
         user = JellyfinUser(id="u1", name="Alice", policy=JellyfinUserPolicy())
@@ -268,7 +269,7 @@ class LibraryPathFilterTests(unittest.TestCase):
                 self.tagged.append((user_id, playlist_id, tag))
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         provider.get_top_tracks.return_value = [ProviderTrack(title="song1", rank=1)]
         jellyfin = JellyfinStub()
         planner = Planner(BareNameSettings(), jellyfin=jellyfin, provider=provider)
@@ -300,7 +301,7 @@ class LibraryPathFilterTests(unittest.TestCase):
                 self.deleted.append(playlist_id)
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         jellyfin = JellyfinStub()
         planner = Planner(BareNameSettings(), jellyfin=jellyfin, provider=provider)
         user = JellyfinUser(id="u1", name="Alice", policy=JellyfinUserPolicy())
@@ -343,7 +344,7 @@ class LibraryPathFilterTests(unittest.TestCase):
                 self.deleted.append(playlist_id)
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         provider.get_top_tracks.return_value = [ProviderTrack(title="song1", rank=1)]
         jellyfin = JellyfinStub()
         planner = Planner(BareNameSettings(), jellyfin=jellyfin, provider=provider)
@@ -389,7 +390,7 @@ class LibraryPathFilterTests(unittest.TestCase):
                 self.deleted.append(playlist_id)
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         provider.get_top_tracks.return_value = [ProviderTrack(title="song1", rank=1)]
         jellyfin = JellyfinStub()
         planner = Planner(BareNameSettings(), jellyfin=jellyfin, provider=provider)
@@ -428,7 +429,7 @@ class LibraryPathFilterTests(unittest.TestCase):
                 self.deleted_ids.append(playlist_id)
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         jellyfin = JellyfinStub()
         planner = Planner(SettingsStub(), jellyfin=jellyfin, provider=provider)
         user = JellyfinUser(id="u1", name="Alice", policy=JellyfinUserPolicy())
@@ -455,7 +456,7 @@ class LibraryPathFilterTests(unittest.TestCase):
                 return "playlist-new"
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         provider.get_top_tracks.return_value = [ProviderTrack(title="song1", rank=1)]
         planner = Planner(SettingsStub(), jellyfin=JellyfinStub(), provider=provider)
         user = JellyfinUser(id="u1", name="Alice", policy=JellyfinUserPolicy())
@@ -495,7 +496,7 @@ class LibraryPathFilterTests(unittest.TestCase):
                 return "playlist-new"
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         provider.get_top_tracks.return_value = [ProviderTrack(title="song1", rank=1)]
         planner = Planner(SettingsWithoutAppend(), jellyfin=JellyfinStub(), provider=provider)
         user = JellyfinUser(id="u1", name="Alice", policy=JellyfinUserPolicy())
@@ -537,7 +538,7 @@ class LibraryPathFilterTests(unittest.TestCase):
                 return "playlist-new"
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         provider.get_top_tracks.return_value = [
             ProviderTrack(title="song1", rank=1),
             ProviderTrack(title="clip", rank=2),
@@ -571,7 +572,7 @@ class LibraryPathFilterTests(unittest.TestCase):
                 raise RuntimeError("delete failed")
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         planner = Planner(SettingsStub(), jellyfin=JellyfinStub(), provider=provider)
         user = JellyfinUser(id="u1", name="Alice", policy=JellyfinUserPolicy())
 
@@ -598,13 +599,13 @@ class LibraryPathFilterTests(unittest.TestCase):
                 return [JellyfinPlaylist(id="p1", name="Top Songs - Powerwolf")]
 
             def get_tracks_for_artist(self, user_id, artist):
-                raise RuntimeError("last.fm unreachable")
+                raise RuntimeError("provider unreachable")
 
             def delete_playlist(self, playlist_id):
                 self.deleted_ids.append(playlist_id)
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         jellyfin = JellyfinStub()
         planner = Planner(SettingsStub(), jellyfin=jellyfin, provider=provider)
         user = JellyfinUser(id="u1", name="Alice", policy=JellyfinUserPolicy())
@@ -645,7 +646,7 @@ class LibraryPathFilterTests(unittest.TestCase):
                 pass
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         provider.get_top_tracks.return_value = [ProviderTrack(title="song1", rank=1)]
         jellyfin = JellyfinStub()
         planner = Planner(SettingsStub(), jellyfin=jellyfin, provider=provider)
@@ -689,7 +690,7 @@ class LibraryPathFilterTests(unittest.TestCase):
                 self.deleted.append(playlist_id)
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         provider.get_top_tracks.return_value = [ProviderTrack(title="song1", rank=1)]
         jellyfin = JellyfinStub()
         planner = Planner(DryRunSettings(), jellyfin=jellyfin, provider=provider)
@@ -722,7 +723,7 @@ class LibraryPathFilterTests(unittest.TestCase):
                 self.deleted.append(playlist_id)
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         jellyfin = JellyfinStub()
         planner = Planner(DryRunSettings(), jellyfin=jellyfin, provider=provider)
         user = JellyfinUser(id="u1", name="Alice", policy=JellyfinUserPolicy())
@@ -757,7 +758,7 @@ class LibraryPathFilterTests(unittest.TestCase):
                 return "playlist-new"
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         provider.get_top_tracks.return_value = [ProviderTrack(title="Wishmaster", rank=1)]
         planner = Planner(SettingsStub(), jellyfin=JellyfinStub(), provider=provider)
         user = JellyfinUser(id="u1", name="Alice", policy=JellyfinUserPolicy())
@@ -798,7 +799,7 @@ class LibraryPathFilterTests(unittest.TestCase):
                 return "playlist-new"
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         provider.get_top_tracks.return_value = [ProviderTrack(title="Wishmaster", rank=1)]
         planner = Planner(SettingsStub(), jellyfin=JellyfinStub(), provider=provider)
         user = JellyfinUser(id="u1", name="Alice", policy=JellyfinUserPolicy())
@@ -841,7 +842,7 @@ class LibraryPathFilterTests(unittest.TestCase):
                 return "playlist-new"
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         provider.get_top_tracks.return_value = [ProviderTrack(title="song1", rank=1)]
         planner = Planner(PersonalizedSettings(), jellyfin=JellyfinStub(), provider=provider)
         user = JellyfinUser(id="u1", name="Alice", policy=JellyfinUserPolicy())
@@ -855,7 +856,7 @@ class LibraryPathFilterTests(unittest.TestCase):
         self.assertEqual(artist_plan.duplicate_local_tracks, ["Nemo"])
 
     def test_personalization_reorders_playlist_by_user_play_count(self) -> None:
-        """A heavily played track is promoted above its Last.fm rank."""
+        """A heavily played track is promoted above its provider rank."""
 
         class PersonalizedSettings(SettingsStub):
             personalization_weight = 0.6
@@ -868,7 +869,7 @@ class LibraryPathFilterTests(unittest.TestCase):
                 return []
 
             def get_tracks_for_artist(self, user_id, artist):
-                # song11 is the Last.fm bottom track but the only one the user plays.
+                # song11 is the provider's bottom track but the only one the user plays.
                 return [
                     JellyfinTrack(
                         id=str(index),
@@ -883,7 +884,7 @@ class LibraryPathFilterTests(unittest.TestCase):
                 return "playlist-new"
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         provider.get_top_tracks.return_value = [
             ProviderTrack(title=f"song{index}", rank=index) for index in range(1, 12)
         ]
@@ -897,7 +898,7 @@ class LibraryPathFilterTests(unittest.TestCase):
         self.assertEqual(artist_plan.playlist_plan.planned_item_ids[0], "11")
 
     def test_skipped_plays_do_not_count(self) -> None:
-        """song11, the Last.fm bottom track, has 3 plays that were all skips."""
+        """song11, the provider's bottom track, has 3 plays that were all skips."""
 
         class PersonalizedSettings(SettingsStub):
             personalization_weight = 0.6
@@ -924,7 +925,7 @@ class LibraryPathFilterTests(unittest.TestCase):
             for second, item_id in ((0, "11"), (5, "11"), (10, "11"), (15, "1"))
         ]
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         provider.get_top_tracks.return_value = [
             ProviderTrack(title=f"song{index}", rank=index) for index in range(1, 12)
         ]
@@ -984,11 +985,11 @@ class ConcurrencyPlannerTests(unittest.TestCase):
                 pass
 
         class ProviderStub:
-            name = "lastfm"
+            name = "deezer"
 
-            def get_top_tracks(self, artist_name):
-                if artist_name in failing:
-                    raise RuntimeError(f"provider down for {artist_name}")
+            def get_top_tracks(self, artist):
+                if artist.name in failing:
+                    raise RuntimeError(f"provider down for {artist.name}")
                 return [ProviderTrack(title="song1", rank=1)]
 
         planner = Planner(settings_cls(), jellyfin=JellyfinStub(), provider=ProviderStub())
@@ -1032,13 +1033,13 @@ class ConcurrencyPlannerTests(unittest.TestCase):
         barrier = threading.Barrier(2, timeout=5)
 
         class BarrierProvider:
-            name = "lastfm"
+            name = "deezer"
 
             def __init__(self) -> None:
                 self.call_count = 0
                 self._lock = threading.Lock()
 
-            def get_top_tracks(self, artist_name):
+            def get_top_tracks(self, artist):
                 with self._lock:
                     self.call_count += 1
                 # If _cache_lock were held across the network call, the second
@@ -1053,7 +1054,9 @@ class ConcurrencyPlannerTests(unittest.TestCase):
 
         def worker(index: int) -> None:
             try:
-                results[index] = planner._get_provider_tracks("Powerwolf")
+                results[index] = planner._get_provider_tracks(
+                    provider, JellyfinArtist(id="a1", name="Powerwolf")
+                )
             except BaseException as exc:  # noqa: BLE001 - surfaced via the errors dict
                 errors[index] = exc
 
@@ -1094,7 +1097,7 @@ class ConcurrencyPlannerTests(unittest.TestCase):
                 self.deleted.append(playlist_id)
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         jellyfin = JellyfinStub()
         planner = Planner(SettingsStub(), jellyfin=jellyfin, provider=provider)
         user = JellyfinUser(id="u1", name="Alice", policy=JellyfinUserPolicy())
@@ -1169,15 +1172,15 @@ class LibraryJellyfin:
 
 
 class LibraryProvider:
-    """Last.fm stub: an artist's top tracks are its first five, reversed."""
+    """Provider stub: an artist's top tracks are its first five, reversed."""
 
-    name = "lastfm"
+    name = "deezer"
 
     def __init__(self, library) -> None:
         self.library = library
 
-    def get_top_tracks(self, artist_name):
-        titles = list(reversed(self.library[artist_name][:5]))
+    def get_top_tracks(self, artist):
+        titles = list(reversed(self.library[artist.name][:5]))
         return [ProviderTrack(title=title, rank=rank) for rank, title in enumerate(titles, 1)]
 
 
@@ -1186,7 +1189,7 @@ def _settings(base=BareNameSettings, run_concurrency: int = 1):
 
 
 def _plan_user(jellyfin: LibraryJellyfin, settings=None):
-    """Plan the fake's only user, with Last.fm answering from the same library."""
+    """Plan the fake's only user, with the provider answering from the same library."""
     planner = Planner(
         settings or _settings(), jellyfin=jellyfin, provider=LibraryProvider(jellyfin.library)
     )
@@ -1308,7 +1311,7 @@ class DuplicateArtistTests(unittest.TestCase):
         self.assertEqual(jellyfin.deleted, [])  # the failed artist's playlist survives
 
     def test_repeated_runs_give_identical_results(self) -> None:
-        """Unchanged Jellyfin and Last.fm data: every run after the first leaves
+        """Unchanged Jellyfin and provider data: every run after the first leaves
         the same playlists with the same tracks in the same order, whatever the
         concurrency, and the first run's duplicate cleanup sticks."""
         blackmore = _track_ids("bn")
@@ -1376,7 +1379,7 @@ class LivePlaylistSafetyTests(unittest.TestCase):
                 self.deleted.append(playlist_id)
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         jellyfin = JellyfinStub()
         planner = Planner(settings, jellyfin=jellyfin, provider=provider)
         planner._plan_for_user(JellyfinUser(id="u1", name="Alice", policy=JellyfinUserPolicy()))
@@ -1406,7 +1409,7 @@ class LegacyAdoptionTests(unittest.TestCase):
                 pass
 
         provider = MagicMock()
-        provider.name = "lastfm"
+        provider.name = "deezer"
         planner = Planner(settings, jellyfin=JellyfinStub(), provider=provider)
         planner._plan_for_user(JellyfinUser(id="u1", name="Alice", policy=JellyfinUserPolicy()))
         return tagged

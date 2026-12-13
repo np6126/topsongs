@@ -5,7 +5,7 @@ import pytest
 from fakes import ClientCM, JellyfinStub, SetlistStub, concert, settings, user
 from fastapi.testclient import TestClient
 
-from topsongs import live
+from topsongs import library, live
 from topsongs.config import Settings
 from topsongs.models import ConcertFilter, JellyfinArtist, JellyfinPlaylist, JellyfinTrack
 from topsongs.web import app as webapp
@@ -44,6 +44,25 @@ def test_status_merges_run_state(monkeypatch):
     body = _client().get("/api/status").json()
     assert body["configured"] is True
     assert body["run"] == {"running": False}
+
+
+@pytest.mark.parametrize("backend", ["jellyfin", "navidrome"])
+def test_status_names_the_music_server(monkeypatch, backend):
+    class Users(ClientCM):
+        def get_users(self):
+            return [user("a"), user("b")]
+
+    monkeypatch.setattr(services, "library_client", lambda *a, **k: Users())
+    ok = services._ping_library(settings(library_backend=backend))
+    assert ok == {"server": backend.capitalize(), "reachable": True, "user_count": 2}
+
+    class Down(ClientCM):
+        def get_users(self):
+            raise OSError("refused")
+
+    monkeypatch.setattr(services, "library_client", lambda *a, **k: Down())
+    down = services._ping_library(settings(library_backend=backend))
+    assert down["server"] == backend.capitalize() and down["reachable"] is False
 
 
 def test_config_error_becomes_400(monkeypatch):
@@ -88,7 +107,7 @@ def test_artist_names_uses_cache(tmp_path, monkeypatch):
             raise AssertionError("must not hit Jellyfin when the cache is warm")
 
     monkeypatch.setattr(services, "get_settings", lambda: settings(state_dir=tmp_path))
-    monkeypatch.setattr(services, "JellyfinClient", Boom)
+    monkeypatch.setattr(library, "JellyfinClient", Boom)
 
     out = services.artist_names()
     assert out == {"artists": ["Bowie", "Prince"], "cached": True}
@@ -100,7 +119,7 @@ def test_artist_names_cold_fetch_caches(tmp_path, monkeypatch):
         artists=[SimpleNamespace(name="Prince"), SimpleNamespace(name="Bowie")],
     )
     monkeypatch.setattr(services, "get_settings", lambda: settings(state_dir=tmp_path))
-    monkeypatch.setattr(services, "JellyfinClient", jellyfin)
+    monkeypatch.setattr(library, "JellyfinClient", jellyfin)
 
     out = services.artist_names()
     assert out == {"artists": ["Bowie", "Prince"], "cached": False}
@@ -122,7 +141,7 @@ def test_artist_names_refreshes_an_old_cache(tmp_path, monkeypatch):
         artists=[SimpleNamespace(name="Bowie"), SimpleNamespace(name="Dark Funeral")],
     )
     monkeypatch.setattr(services, "get_settings", lambda: settings(state_dir=tmp_path))
-    monkeypatch.setattr(services, "JellyfinClient", jellyfin)
+    monkeypatch.setattr(library, "JellyfinClient", jellyfin)
 
     out = services.artist_names()
 
@@ -137,7 +156,7 @@ def test_artist_names_serves_an_old_cache_when_jellyfin_is_down(tmp_path, monkey
             raise ConnectionError("down")
 
     monkeypatch.setattr(services, "get_settings", lambda: settings(state_dir=tmp_path))
-    monkeypatch.setattr(services, "JellyfinClient", Down)
+    monkeypatch.setattr(library, "JellyfinClient", Down)
 
     assert services.artist_names() == {"artists": ["Bowie"], "cached": True}
 
@@ -148,7 +167,7 @@ def test_purge_preview_and_execute(monkeypatch):
         playlists={"Alice": [JellyfinPlaylist(id="a1", name="Slayer", tags=["topsongs"])]},
     )
     monkeypatch.setattr(services, "get_settings", lambda: settings())
-    monkeypatch.setattr(services, "JellyfinClient", jellyfin)
+    monkeypatch.setattr(library, "JellyfinClient", jellyfin)
 
     preview = services.purge_preview(None)
     assert preview["selection"] == "Tag 'topsongs'"
@@ -171,7 +190,7 @@ def test_purge_empty_prefix_refused(monkeypatch):
 
 def test_config_view_shows_unset_optional_value_as_dash(monkeypatch) -> None:
     settings = Settings(
-        JELLYFIN_URL="http://jellyfin:8096", JELLYFIN_API_KEY="k", LASTFM_API_KEY="l"
+        JELLYFIN_URL="http://jellyfin:8096", JELLYFIN_API_KEY="k", LISTENBRAINZ_TOKEN="l"
     )
     monkeypatch.setattr(services, "get_settings", lambda: settings)
     monkeypatch.setattr(settings, "recency_bonus", None)
@@ -201,7 +220,7 @@ def _wire_live(monkeypatch, *, mbid="mb", candidates=(), playlists=()):
 
     stub_settings = settings()
     monkeypatch.setattr(services, "get_settings", lambda: stub_settings)
-    monkeypatch.setattr(services, "JellyfinClient", jellyfin)
+    monkeypatch.setattr(library, "JellyfinClient", jellyfin)
     monkeypatch.setattr(services, "_setlistfm_client", lambda s: SetlistStub(concerts, candidates))
     monkeypatch.setattr(services, "_library_cache", {})
     return jellyfin.created
@@ -274,7 +293,7 @@ def test_live_create_makes_a_private_copy_per_user(monkeypatch):
 
     assert [c["user"] for c in data["created"]] == ["guest", "alice"]
     assert [entry[0] for entry in created] == ["guest", "alice"]
-    assert services.JellyfinClient.public == [False, False]
+    assert library.JellyfinClient.public == [False, False]
     assert data["failed"] == [] and data["public"] is False
 
 
@@ -285,7 +304,7 @@ def test_live_create_public_makes_one_playlist_for_the_first_user(monkeypatch):
 
     assert [c["user"] for c in data["created"]] == ["guest"]
     assert [entry[0] for entry in created] == ["guest"]
-    assert services.JellyfinClient.public == [True]
+    assert library.JellyfinClient.public == [True]
 
 
 def test_live_create_reports_the_users_it_failed_for(monkeypatch):

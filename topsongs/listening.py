@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from .models import PlaybackEvent
 
-# A playback that ends sooner is a skip; 30 s is Last.fm's minimum for a scrobble.
+# A playback that ends sooner is a skip; 30 s is the usual minimum for a scrobble.
 SKIP_TIME = timedelta(seconds=30)
 
 

@@ -7,15 +7,16 @@ from __future__ import annotations
 
 GERMAN: dict[str, str] = {
     # cli.py
-    "Builds one playlist per artist for every Jellyfin user from the Last.fm top tracks, "
-    "replacing the playlists of the previous run. Configured through environment variables "
-    "or appdata/.env.": "Baut für jeden Jellyfin-Benutzer je Artist eine Playlist aus den "
-    "Last.fm-Top-Tracks und ersetzt dabei die Playlists des Vorlaufs. Konfiguriert wird über "
+    "Builds one playlist per artist for every user of the music server from the artist's "
+    "top tracks, replacing the playlists of the previous run. Configured through environment "
+    "variables or appdata/.env.": "Baut für jeden Benutzer des Musikservers je Artist eine "
+    "Playlist aus dessen "
+    "Top-Tracks und ersetzt dabei die Playlists des Vorlaufs. Konfiguriert wird über "
     "Umgebungsvariablen bzw. appdata/.env.",
     "Also available as run-topsongs.": "Identisch aufrufbar als run-topsongs.",
-    "Only plan and log the run, without changing playlists in Jellyfin. Overrides DRY_RUN "
-    "from the configuration.": "Lauf nur planen und protokollieren, ohne Playlists in "
-    "Jellyfin zu ändern. Überschreibt DRY_RUN aus der Konfiguration.",
+    "Only plan and log the run, without changing playlists on the music server. Overrides "
+    "DRY_RUN from the configuration.": "Lauf nur planen und protokollieren, ohne Playlists "
+    "auf dem Musikserver zu ändern. Überschreibt DRY_RUN aus der Konfiguration.",
     # live.py
     "'{artist}' is ambiguous at setlist.fm. Please choose the right artist.": (
         "'{artist}' ist bei setlist.fm nicht eindeutig. Bitte den richtigen Künstler wählen."
@@ -50,9 +51,9 @@ GERMAN: dict[str, str] = {
     ),
     "Playlist created.": "Playlist angelegt.",
     # live_cli.py
-    "Creates a Jellyfin playlist from a concert or a mix of the last concerts (setlist.fm). "
+    "Creates a playlist from a concert or a mix of the last concerts (setlist.fm). "
     "Never deletes or replaces anything.": "Legt aus einem Konzert oder einem Mix der letzten "
-    "Konzerte (setlist.fm) eine Jellyfin-Playlist an. Löscht und ersetzt nie etwas.",
+    "Konzerte (setlist.fm) eine Playlist an. Löscht und ersetzt nie etwas.",
     "Artist from the library. May be left out with --setlist.": (
         "Künstler aus der Bibliothek. Ohne Angabe nur mit --setlist."
     ),
@@ -84,8 +85,8 @@ GERMAN: dict[str, str] = {
     "Own playlist name instead of the suggested one.": (
         "Eigener Playlist-Name statt des automatischen."
     ),
-    "Jellyfin user to create the playlist for; repeat or separate with commas for several. "
-    "Default: the first active user.": "Jellyfin-Benutzer, für den die Playlist entsteht; "
+    "User to create the playlist for; repeat or separate with commas for several. "
+    "Default: the first active user.": "Benutzer, für den die Playlist entsteht; "
     "mehrfach oder kommagetrennt für mehrere. Standard: erster aktiver.",
     "A copy for every active user.": "Eine Kopie für jeden aktiven Benutzer.",
     "One playlist every user sees, owned by --user or the first active user.": (
@@ -107,8 +108,8 @@ GERMAN: dict[str, str] = {
     ),
     "Choose one with --mbid:": "Mit --mbid wählen:",
     "User '{name}' not found or disabled.": "Benutzer '{name}' nicht gefunden oder deaktiviert.",
-    "No matching Jellyfin user found.": "Kein passender Jellyfin-Benutzer gefunden.",
-    "Jellyfin is not reachable:": "Jellyfin nicht erreichbar:",
+    "No matching user found.": "Kein passender Benutzer gefunden.",
+    "The music server is not reachable:": "Musikserver nicht erreichbar:",
     "The setlists are by different artists.": "Die Setlists stammen von verschiedenen Künstlern.",
     "Public: one playlist every user sees, owned by {user}.": (
         "Öffentlich: eine Playlist, die alle Benutzer sehen; sie gehört {user}."
@@ -147,33 +148,33 @@ GERMAN: dict[str, str] = {
         "{matched} von {total} Songs in der Bibliothek. Name: {name}"
     ),
     # missing_cli.py, missing_report.py
-    "Shows which songs of an artist are missing from the Jellyfin library.": (
-        "Zeigt, welche Songs eines Künstlers in der Jellyfin-Bibliothek fehlen."
+    "Shows which songs of an artist are missing from the library.": (
+        "Zeigt, welche Songs eines Künstlers in der Bibliothek fehlen."
     ),
     "Artist name. Without one, every artist in the library is checked.": (
         "Künstlername. Ohne Angabe werden alle Künstler der Bibliothek geprüft."
     ),
-    "Jellyfin user whose library is checked. Default: the first active one.": (
-        "Jellyfin-Benutzer, dessen Bibliothek geprüft wird. Standard: erster aktiver."
+    "User whose library is checked. Default: the first active one.": (
+        "Benutzer, dessen Bibliothek geprüft wird. Standard: erster aktiver."
     ),
     "Include compilations and live albums too (left out otherwise).": (
         "Auch Compilations und Live-Alben einbeziehen (sonst ausgeschlossen)."
     ),
-    "Ignore the discography cache and load fresh from Last.fm.": (
-        "Den Diskografie-Cache ignorieren und frisch von Last.fm laden."
+    "Ignore the discography cache and load fresh from MusicBrainz.": (
+        "Den Diskografie-Cache ignorieren und frisch von MusicBrainz laden."
     ),
-    "Jellyfin error: {error}": "Jellyfin-Fehler: {error}",
+    "Music server error: {error}": "Musikserver-Fehler: {error}",
     "Loading discography: {artist}…": "Lade Diskografie: {artist}…",
-    "Last.fm error: {error}": "Last.fm-Fehler: {error}",
+    "MusicBrainz error: {error}": "MusicBrainz-Fehler: {error}",
     "Could not load the artists:": "Künstler konnten nicht geladen werden:",
     "No artists to check.": "Keine Künstler zu prüfen.",
-    "Checking {count} artist for user {user} (source: Last.fm)…": (
-        "Prüfe {count} Künstler für Benutzer {user} (Quelle: Last.fm)…"
+    "Checking {count} artist for user {user} (source: MusicBrainz)…": (
+        "Prüfe {count} Künstler für Benutzer {user} (Quelle: MusicBrainz)…"
     ),
-    "Checking {count} artists for user {user} (source: Last.fm)…": (
-        "Prüfe {count} Künstler für Benutzer {user} (Quelle: Last.fm)…"
+    "Checking {count} artists for user {user} (source: MusicBrainz)…": (
+        "Prüfe {count} Künstler für Benutzer {user} (Quelle: MusicBrainz)…"
     ),
-    "no albums found on Last.fm": "keine Alben auf Last.fm gefunden",
+    "no albums found on MusicBrainz": "keine Alben auf MusicBrainz gefunden",
     "albums": "Alben",
     "tracks": "Tracks",
     "artist": "Künstler",
@@ -195,9 +196,9 @@ GERMAN: dict[str, str] = {
     ),
     "setlist.fm answers with HTTP {status}.": "setlist.fm antwortet mit HTTP {status}.",
     # prune_cli.py, purge_cli.py
-    "Keeps only the playlists named with --keep and deletes all others, across ALL Jellyfin "
+    "Keeps only the playlists named with --keep and deletes all others, across ALL "
     "users. Kept ones can be renamed with --rename-prefix.": "Behält nur die mit --keep "
-    "genannten Playlists und löscht alle anderen — über ALLE Jellyfin-Benutzer. Behaltene "
+    "genannten Playlists und löscht alle anderen — über ALLE Benutzer. Behaltene "
     "können mit --rename-prefix umbenannt werden.",
     "Name of a playlist to keep. Repeat or separate with commas "
     "(e.g. --keep Alice --keep Bob or --keep Alice,Bob). Required.": "Name einer zu "
@@ -250,8 +251,8 @@ GERMAN: dict[str, str] = {
     "Could not rename {name}:": "Umbenennen fehlgeschlagen für '{name}':",
     "Could not delete {name}:": "Löschen fehlgeschlagen für '{name}':",
     "Deletes the nightly run's playlists (recognized by the PLAYLIST_MANAGED_TAG tag) for "
-    "ALL Jellyfin users. Never live playlists.": "Löscht die Playlists des nächtlichen "
-    "Laufs (erkannt am Tag PLAYLIST_MANAGED_TAG) für ALLE Jellyfin-Benutzer. "
+    "ALL users. Never live playlists.": "Löscht die Playlists des nächtlichen "
+    "Laufs (erkannt am Tag PLAYLIST_MANAGED_TAG) für ALLE Benutzer. "
     "Live-Playlists nie.",
     "Instead, delete every playlist whose name starts with this (except live ones).": (
         "Stattdessen alle Playlists löschen, deren Name so beginnt (außer Live-Playlists)."

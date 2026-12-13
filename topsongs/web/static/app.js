@@ -126,7 +126,7 @@ const SUMMARY_KEYS = ["created_playlist_count", "replaced_playlist_count", "orph
 async function loadDashboard() {
   let s;
   try { s = await get("/api/status"); } catch (e) { return; }
-  updateHealth(s.jellyfin);
+  updateHealth(s.library);
 
   const alert = $("#dash-alert");
   if (!s.configured) {
@@ -179,9 +179,9 @@ async function loadDashboard() {
 loaders.dashboard = loadDashboard;
 
 function updateHealth(j) {
-  const box = $("#jelly-dot");
-  if (j && j.reachable) { box.className = "health ok"; $("#jelly-text").textContent = tn("Jellyfin · {count} user", "Jellyfin · {count} users", j.user_count); }
-  else { box.className = "health bad"; $("#jelly-text").textContent = "Jellyfin offline"; }
+  const box = $("#server-dot");
+  if (j && j.reachable) { box.className = "health ok"; $("#server-text").textContent = tn("{server} · {count} user", "{server} · {count} users", j.user_count, { server: j.server }); }
+  else { box.className = "health bad"; $("#server-text").textContent = t("{server} offline", { server: (j && j.server) || t("Music server") }); }
 }
 
 $("#refresh-status").onclick = () => { loadDashboard(); toast(t("Status refreshed"), "info"); };
@@ -269,24 +269,56 @@ async function loadArtistOptions() {
   try {
     const data = await get("/api/artists");
     artistOptions = data.artists || [];
-    fillDatalist($("#artist-options"), artistOptions);
   } catch (_) { artistOptions = null; }
 }
 loaders.missing = loadArtistOptions;
-// Browsers match datalist options anywhere in the name; offer only names that start
-// with what was typed (ignoring case and accents), so "dar" finds Dark Funeral, not Suidakra.
+// The artist fields show their own suggestion list, not a <datalist>: phone browsers do
+// not refresh a datalist popup whose options change while typing, so they showed none.
+// It offers only names that start with what was typed (ignoring case and accents),
+// so "dar" finds Dark Funeral, not Suidakra. onPick runs after a name is picked.
 const fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-function suggestArtists(input) {
-  const typed = fold(input.value.trim());
-  fillDatalist($("#artist-options"), (artistOptions || []).filter((name) => fold(name).startsWith(typed)));
+function artistAutocomplete(input, onPick) {
+  const list = el("div", "suggest-list hidden");
+  input.after(list);
+  let active = -1;
+  const close = () => { list.classList.add("hidden"); active = -1; };
+  const pick = (name) => { input.value = name; close(); if (onPick) onPick(); };
+  const open = () => {
+    const typed = fold(input.value.trim());
+    const names = (artistOptions || []).filter((name) => fold(name).startsWith(typed));
+    list.replaceChildren(...names.map((name) => { const b = el("button"); b.textContent = name; return b; }));
+    active = -1;
+    list.classList.toggle("hidden", !names.length);
+  };
+  input.addEventListener("input", open);
+  input.addEventListener("focus", open);
+  input.addEventListener("blur", close);
+  // Pick on mousedown and keep the focus: on click the input would blur first and close the list.
+  list.addEventListener("mousedown", (e) => {
+    e.preventDefault();
+    if (e.target.tagName === "BUTTON") pick(e.target.textContent);
+  });
+  // Arrow keys and Enter as in a datalist; a picked Enter must not reach the field's own Enter handler.
+  input.addEventListener("keydown", (e) => {
+    if (list.classList.contains("hidden")) return;
+    const items = list.children;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (active >= 0) items[active].classList.remove("on");
+      active = Math.max(0, Math.min(items.length - 1, active + (e.key === "ArrowDown" ? 1 : -1)));
+      items[active].classList.add("on");
+      items[active].scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter" && active >= 0) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      pick(items[active].textContent);
+    } else if (e.key === "Escape") close();
+  });
 }
-for (const id of ["#miss-artist", "#live-artist"]) {
-  for (const type of ["input", "focus"]) $(id).addEventListener(type, (e) => suggestArtists(e.target));
-}
+artistAutocomplete($("#miss-artist"));
 
 async function runMissing() {
   const body = $("#miss-body");
-  body.innerHTML = `<div class="loader"><span class="spinner"></span> ${t("Asking Last.fm… (may take a while)")}</div>`;
+  body.innerHTML = `<div class="loader"><span class="spinner"></span> ${t("Asking MusicBrainz… (may take a while)")}</div>`;
   const payload = {
     artist: $("#miss-artist").value.trim() || null,
     user: $("#miss-user").value.trim() || null,
@@ -569,7 +601,7 @@ async function loadLiveExisting() {
   try { data = await get("/api/live/playlists"); } catch (_) { box.innerHTML = ""; return; }
   box.innerHTML = "";
   const block = el("div", "result-block glass", `<h4>${t("Existing live playlists ({count})", { count: data.playlists.length })}</h4>`);
-  if (!data.playlists.length) block.appendChild(el("div", "muted", t("None yet. Deleting only works by hand in Jellyfin.")));
+  if (!data.playlists.length) block.appendChild(el("div", "muted", t("None yet. Deleting only works by hand on the music server.")));
   const list = el("div", "row-list");
   for (const p of data.playlists) list.appendChild(playlistRow(p));
   block.appendChild(list); box.appendChild(block);
@@ -586,7 +618,7 @@ const isOption = (input) => [...input.list.options].some((o) => o.value === inpu
 // Enter loads any other name, so setlist.fm can offer its candidates.
 const isLibraryArtist = () => (artistOptions || []).includes($("#live-artist").value.trim());
 const artistPicked = () => { if (isLibraryArtist()) { clearFilters(); loadConcerts(); } };
-$("#live-artist").addEventListener("input", (e) => { if (isPick(e)) artistPicked(); });
+artistAutocomplete($("#live-artist"), artistPicked);
 $("#live-artist").addEventListener("change", artistPicked);
 $("#live-artist").addEventListener("keydown", (e) => { if (e.key === "Enter" && !isLibraryArtist()) loadConcerts({ force: true }); });
 for (const f of LIVE_FILTERS) {

@@ -7,7 +7,6 @@ from topsongs.config import Settings
 def test_max_provider_tracks_defaults_to_200(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
 
     settings = Settings()
 
@@ -17,7 +16,6 @@ def test_max_provider_tracks_defaults_to_200(monkeypatch) -> None:
 def test_max_provider_tracks_can_be_configured(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
     monkeypatch.setenv("MAX_PROVIDER_TRACKS", "75")
 
     settings = Settings()
@@ -28,7 +26,6 @@ def test_max_provider_tracks_can_be_configured(monkeypatch) -> None:
 def test_playlist_names_are_bare_by_default(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
 
     settings = Settings()
 
@@ -38,7 +35,6 @@ def test_playlist_names_are_bare_by_default(monkeypatch) -> None:
 def test_playlist_name_prefix_can_be_configured(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
     monkeypatch.setenv("PLAYLIST_NAME_PREFIX", "Best Of - ")
 
     settings = Settings()
@@ -49,7 +45,6 @@ def test_playlist_name_prefix_can_be_configured(monkeypatch) -> None:
 def test_removed_playlist_tag_managed_setting_is_ignored(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
     monkeypatch.setenv("PLAYLIST_TAG_MANAGED", "true")
 
     settings = Settings()
@@ -60,7 +55,6 @@ def test_removed_playlist_tag_managed_setting_is_ignored(monkeypatch) -> None:
 def test_playlist_managed_tag_defaults_to_topsongs(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
 
     settings = Settings()
 
@@ -70,7 +64,6 @@ def test_playlist_managed_tag_defaults_to_topsongs(monkeypatch) -> None:
 def test_playlist_managed_tag_can_be_configured(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
     monkeypatch.setenv("PLAYLIST_MANAGED_TAG", "managed-by-topsongs")
 
     settings = Settings()
@@ -81,7 +74,6 @@ def test_playlist_managed_tag_can_be_configured(monkeypatch) -> None:
 def test_append_unmatched_songs_defaults_to_true(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
 
     settings = Settings()
 
@@ -91,7 +83,6 @@ def test_append_unmatched_songs_defaults_to_true(monkeypatch) -> None:
 def test_append_unmatched_songs_can_be_configured(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
     monkeypatch.setenv("APPEND_UNMATCHED_SONGS", "false")
 
     settings = Settings()
@@ -102,7 +93,6 @@ def test_append_unmatched_songs_can_be_configured(monkeypatch) -> None:
 def test_append_unmatched_songs_accepts_lowercase_env_name(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
     monkeypatch.setenv("append_unmatched_songs", "false")
 
     settings = Settings()
@@ -113,7 +103,6 @@ def test_append_unmatched_songs_accepts_lowercase_env_name(monkeypatch) -> None:
 def test_personalization_weight_defaults_to_0_6(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
 
     settings = Settings()
 
@@ -123,7 +112,6 @@ def test_personalization_weight_defaults_to_0_6(monkeypatch) -> None:
 def test_personalization_weight_can_be_configured(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
     monkeypatch.setenv("PERSONALIZATION_WEIGHT", "0.25")
 
     settings = Settings()
@@ -134,7 +122,6 @@ def test_personalization_weight_can_be_configured(monkeypatch) -> None:
 def test_personalization_weight_is_clamped_to_unit_range(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
 
     monkeypatch.setenv("PERSONALIZATION_WEIGHT", "5")
     assert Settings().personalization_weight == 1.0
@@ -146,7 +133,6 @@ def test_personalization_weight_is_clamped_to_unit_range(monkeypatch) -> None:
 def test_recency_bonus_is_none_when_unset_or_empty(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
     monkeypatch.delenv("RECENCY_BONUS", raising=False)
     assert Settings().recency_bonus is None
 
@@ -160,7 +146,6 @@ def test_recency_bonus_is_none_when_unset_or_empty(monkeypatch) -> None:
 def test_recency_bonus_is_clamped_to_unit_range(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
 
     monkeypatch.setenv("RECENCY_BONUS", "0.15")
     assert Settings().recency_bonus == 0.15
@@ -175,7 +160,6 @@ def test_recency_bonus_is_clamped_to_unit_range(monkeypatch) -> None:
 def test_min_track_duration_seconds_defaults_to_60(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
 
     settings = Settings()
 
@@ -185,7 +169,6 @@ def test_min_track_duration_seconds_defaults_to_60(monkeypatch) -> None:
 def test_min_track_duration_seconds_can_be_configured(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
     monkeypatch.setenv("MIN_TRACK_DURATION_SECONDS", "45")
 
     settings = Settings()
@@ -196,7 +179,6 @@ def test_min_track_duration_seconds_can_be_configured(monkeypatch) -> None:
 def test_run_concurrency_defaults_to_1(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
 
     settings = Settings()
 
@@ -206,7 +188,6 @@ def test_run_concurrency_defaults_to_1(monkeypatch) -> None:
 def test_run_concurrency_can_be_configured(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
     monkeypatch.setenv("RUN_CONCURRENCY", "4")
 
     settings = Settings()
@@ -217,7 +198,6 @@ def test_run_concurrency_can_be_configured(monkeypatch) -> None:
 def test_run_concurrency_is_clamped_to_supported_range(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
 
     monkeypatch.setenv("RUN_CONCURRENCY", "0")
     assert Settings().run_concurrency == 1
@@ -232,7 +212,6 @@ def test_run_concurrency_is_clamped_to_supported_range(monkeypatch) -> None:
 def test_min_request_interval_defaults_to_0(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
 
     settings = Settings()
 
@@ -242,7 +221,6 @@ def test_min_request_interval_defaults_to_0(monkeypatch) -> None:
 def test_min_request_interval_can_be_configured(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
     monkeypatch.setenv("MIN_REQUEST_INTERVAL", "0.25")
 
     settings = Settings()
@@ -253,7 +231,6 @@ def test_min_request_interval_can_be_configured(monkeypatch) -> None:
 def test_min_request_interval_is_clamped_to_non_negative(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
     monkeypatch.setenv("MIN_REQUEST_INTERVAL", "-1.5")
 
     settings = Settings()
@@ -264,7 +241,6 @@ def test_min_request_interval_is_clamped_to_non_negative(monkeypatch) -> None:
 def _base_env(monkeypatch) -> None:
     monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
     monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
-    monkeypatch.setenv("LASTFM_API_KEY", "lastfm-key")
 
 
 def test_live_settings_default_off_with_live_prefix(monkeypatch) -> None:
@@ -289,3 +265,30 @@ def test_managed_tag_must_not_be_the_live_tag(monkeypatch) -> None:
 
     with pytest.raises(ValidationError, match="PLAYLIST_MANAGED_TAG"):
         Settings()
+
+
+def test_runs_without_any_provider_key(monkeypatch) -> None:
+    monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
+    monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
+    monkeypatch.delenv("LISTENBRAINZ_TOKEN", raising=False)
+    monkeypatch.delenv("MUSICBRAINZ_CONTACT", raising=False)
+    # A leftover key from before 0.4 is ignored, not an error.
+    monkeypatch.setenv("LASTFM_API_KEY", "old-key")
+
+    settings = Settings()
+
+    assert settings.listenbrainz_token is None
+    assert settings.musicbrainz_contact == "https://github.com/np6126/topsongs"
+    assert not hasattr(settings, "lastfm_api_key")
+
+
+def test_listenbrainz_token_and_contact_can_be_configured(monkeypatch) -> None:
+    monkeypatch.setenv("JELLYFIN_URL", "http://jellyfin:8096")
+    monkeypatch.setenv("JELLYFIN_API_KEY", "jellyfin-key")
+    monkeypatch.setenv("LISTENBRAINZ_TOKEN", "lb-token")
+    monkeypatch.setenv("MUSICBRAINZ_CONTACT", "mailto:me@example.org")
+
+    settings = Settings()
+
+    assert settings.listenbrainz_token == "lb-token"
+    assert settings.musicbrainz_contact == "mailto:me@example.org"

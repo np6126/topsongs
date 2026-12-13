@@ -2,7 +2,7 @@
 # run-topsongs wrapper — trigger a playlist refresh in the running container.
 #
 # Runs the in-container `run-topsongs` CLI (the same job cron runs nightly),
-# rebuilding every user's "Top Songs - <Artist>" playlists. Non-interactive (-T)
+# rebuilding every user's per-artist playlists. Non-interactive (-T)
 # so it is safe from scripts/cron. Run from this deploy dir (next to
 # docker-compose.yml).
 #

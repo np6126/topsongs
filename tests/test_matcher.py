@@ -22,7 +22,7 @@ def test_match_exact_and_normalized() -> None:
 
 
 def test_studio_wins_over_live_when_provider_casing_differs() -> None:
-    # Last.fm returns "Of The" title case; the library has "of the". A
+    # The provider returns "Of The" title case; the library has "of the". A
     # case-sensitive exact miss must not let the live edition (listed first by
     # Jellyfin) steal the studio track's rank via the normalized tier.
     provider_tracks = [ProviderTrack(title="Kings Of The Carnival Creation", rank=1)]

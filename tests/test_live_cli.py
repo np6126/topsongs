@@ -1,7 +1,7 @@
 import pytest
 from fakes import JellyfinStub, SetlistStub, concert, user, wire_cli
 
-from topsongs import live, live_cli
+from topsongs import library, live, live_cli
 from topsongs.models import ConcertFilter, JellyfinArtist, JellyfinTrack, SetlistArtist
 
 _REAL_SETLISTFM_CLIENT = live.setlistfm_client
@@ -181,7 +181,7 @@ def test_several_users_each_get_a_private_copy(monkeypatch, tmp_path, argv):
     assert live_cli.main(["Band", "--yes", *argv]) == 0
 
     assert [entry[0] for entry in created] == ["guest", "alice"]
-    assert live_cli.JellyfinClient.public == [False, False]
+    assert library.JellyfinClient.public == [False, False]
 
 
 def test_all_users_skips_disabled_ones(monkeypatch, tmp_path, capsys):
@@ -199,7 +199,7 @@ def test_public_creates_one_playlist_for_everyone(monkeypatch, tmp_path, capsys)
     assert live_cli.main(["Band", "--yes", "--public", "--user", "guest"]) == 0
 
     assert [entry[0] for entry in created] == ["guest"]
-    assert live_cli.JellyfinClient.public == [True]
+    assert library.JellyfinClient.public == [True]
     assert "Öffentlich" in capsys.readouterr().out
 
 

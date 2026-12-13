@@ -28,20 +28,31 @@ from .models import (
     TrackMatch,
     UserPlan,
 )
-from .normalize import normalize_name
+from .normalize import name_key
 from .ownership import LEGACY_PREFIX, is_live, is_nightly
-from .providers.base import TopSongsProvider
-from .providers.lastfm import LastFmError, LastFmNoTopTracksError, LastFmRateLimitError
+from .providers.base import ProviderError, ProviderNoDataError, TopSongsProvider
 from .ranking import rerank_matches
 from .sanitize import sanitize_for_filename, sanitize_untrusted_text
 
 logger = logging.getLogger(__name__)
+
+# The fallback source stands in when the primary one matches fewer than this
+# share of an artist's distinct local songs (e.g. a namesake's MusicBrainz id).
+FALLBACK_MATCH_SHARE = 0.5
 
 
 class _ArtistCounts(NamedTuple):
     eligible: int
     planned: int
     failed: int
+
+
+class _Source(NamedTuple):
+    """One provider's answer for an artist: its top tracks and their local matches."""
+
+    name: str
+    tracks: list[ProviderTrack]
+    matches: list[TrackMatch]
 
 
 class _PreparedArtist(NamedTuple):
@@ -68,19 +79,23 @@ class Planner:
         settings: Settings,
         jellyfin: JellyfinClient,
         provider: TopSongsProvider,
+        fallback_provider: TopSongsProvider | None = None,
     ) -> None:
-        # jellyfin and provider are borrowed: the caller (cli.main) owns their
-        # HTTP clients and closes them; the Planner must not close them itself.
+        # jellyfin and the providers are borrowed: the caller (cli.main) owns
+        # their HTTP clients and closes them; the Planner must not close them.
         self.settings = settings
         self.jellyfin = jellyfin
         self.provider = provider
+        self.fallback_provider = fallback_provider
         self._artist_filter = NameFilter(settings.artist_allowlist, settings.artist_denylist)
         self._user_filter = UserFilter(settings.user_allowlist, settings.user_denylist)
         self._library_path_filter = LibraryPathFilter(
             settings.library_path_allowlist,
             settings.library_path_denylist,
         )
-        self._provider_track_cache: dict[str, list[ProviderTrack] | Exception] = {}
+        self._provider_track_cache: dict[
+            tuple[str, str, str], list[ProviderTrack] | Exception
+        ] = {}
         self._cache_lock = threading.Lock()
         # Skipped plays per (user id, item id); loaded once per run().
         self._skips: Counter[tuple[str, str]] = Counter()
@@ -129,7 +144,7 @@ class Planner:
         return RunReport(
             started_at=started_at,
             finished_at=finished_at,
-            provider=self.provider.name,
+            provider=self._provider_names(),
             user_count_seen=len(users),
             targeted_user_count=len(targeted_users),
             artist_count_seen=total_artist_count,
@@ -491,30 +506,12 @@ class Planner:
         """Rank an eligible artist's tracks and apply its playlist."""
         artist, plan, local_tracks = prepared
 
-        try:
-            provider_tracks = self._get_provider_tracks(artist.name)
-        except LastFmNoTopTracksError as exc:
-            plan.notes.append(f"No Last.fm top tracks returned: {exc}")
-            logger.info(
-                "event=provider_empty provider=lastfm user=%s artist=%s",
-                sanitize_untrusted_text(user.name),
-                sanitize_untrusted_text(artist.name),
-            )
+        source = self._choose_source(user, artist, local_tracks, plan)
+        if source is None:
             return plan
-        except LastFmRateLimitError as exc:
-            raise RuntimeError(
-                f"provider=lastfm rate_limited user={sanitize_untrusted_text(user.name)} "
-                f"artist={sanitize_untrusted_text(artist.name)} error={exc}"
-            ) from exc
-        except LastFmError as exc:
-            raise RuntimeError(
-                f"provider=lastfm request_failed user={sanitize_untrusted_text(user.name)} "
-                f"artist={sanitize_untrusted_text(artist.name)} error={exc}"
-            ) from exc
-
+        plan.provider, provider_tracks, matches = source
         plan.provider_tracks = provider_tracks
 
-        matches, _ = match_tracks(provider_tracks, local_tracks)
         matches = rerank_matches(
             matches,
             self.settings.personalization_weight,
@@ -860,16 +857,102 @@ class Planner:
 
         return orphan_deleted_count
 
-    def _get_provider_tracks(self, artist_name: str) -> list[ProviderTrack]:
-        cache_key = self._provider_cache_key(artist_name)
+    def _provider_names(self) -> str:
+        if self.fallback_provider is None:
+            return self.provider.name
+        return f"{self.provider.name}+{self.fallback_provider.name}"
+
+    def _choose_source(
+        self,
+        user: JellyfinUser,
+        artist: JellyfinArtist,
+        local_tracks: list[JellyfinTrack],
+        plan: ArtistPlan,
+    ) -> _Source | None:
+        """The source whose top tracks rank this artist.
+
+        The primary source is used unless it knows the artist too little: no
+        data, an error, or matches for fewer than FALLBACK_MATCH_SHARE of the
+        distinct local songs. Then the fallback source's list replaces it, if
+        that matches more; the two lists are never mixed. None (with a note)
+        when no source has top tracks; an error when no source could be asked,
+        so the artist fails and keeps its existing playlist.
+        """
+        safe_user = sanitize_untrusted_text(user.name)
+        safe_artist = sanitize_untrusted_text(artist.name)
+        primary: _Source | None = None
+        error: ProviderError | None = None  # a source that could not be asked
+        try:
+            primary = self._ask(self.provider, artist, local_tracks)
+            distinct_local = len({name_key(t.name) for t in local_tracks})
+            if (
+                self.fallback_provider is None
+                or len(primary.matches) >= FALLBACK_MATCH_SHARE * distinct_local
+            ):
+                return primary
+            reason = f"matched {len(primary.matches)} of {distinct_local} local songs"
+        except ProviderError as exc:
+            reason = str(exc)
+            error = None if isinstance(exc, ProviderNoDataError) else exc
+
+        if self.fallback_provider is not None:
+            logger.info(
+                "event=provider_fallback user=%s artist=%s from=%s to=%s reason=%s",
+                safe_user,
+                safe_artist,
+                self.provider.name,
+                self.fallback_provider.name,
+                sanitize_untrusted_text(reason),
+            )
+            try:
+                fallback = self._ask(self.fallback_provider, artist, local_tracks)
+            except ProviderError as exc:
+                reason = f"{reason}; {exc}"
+                if not isinstance(exc, ProviderNoDataError):
+                    error = error or exc
+            else:
+                if primary is None or len(fallback.matches) > len(primary.matches):
+                    plan.notes.append(
+                        f"Used {fallback.name} instead of {self.provider.name}: {reason}"
+                    )
+                    return fallback
+        if primary is not None:
+            return primary
+
+        if error is not None:
+            raise RuntimeError(
+                f"provider={plan.provider} request_failed user={safe_user} "
+                f"artist={safe_artist} error={sanitize_untrusted_text(reason)}"
+            ) from error
+        plan.notes.append(f"No top tracks returned: {reason}")
+        logger.info(
+            "event=provider_empty user=%s artist=%s reason=%s",
+            safe_user,
+            safe_artist,
+            sanitize_untrusted_text(reason),
+        )
+        return None
+
+    def _ask(
+        self, provider: TopSongsProvider, artist: JellyfinArtist, local_tracks: list[JellyfinTrack]
+    ) -> _Source:
+        tracks = self._get_provider_tracks(provider, artist)
+        return _Source(provider.name, tracks, match_tracks(tracks, local_tracks)[0])
+
+    def _get_provider_tracks(
+        self, provider: TopSongsProvider, artist: JellyfinArtist
+    ) -> list[ProviderTrack]:
+        # Users share artists; the id keeps namesakes with different ids apart.
+        cache_key = (provider.name, name_key(artist.name), artist.mbid or "")
         with self._cache_lock:
             cached = self._provider_track_cache.get(cache_key)
         if cached is not None:
             if isinstance(cached, Exception):
                 raise cached
             logger.debug(
-                "event=provider_cache_hit provider=lastfm artist=%s",
-                sanitize_untrusted_text(artist_name),
+                "event=provider_cache_hit provider=%s artist=%s",
+                provider.name,
+                sanitize_untrusted_text(artist.name),
             )
             return cached
 
@@ -878,7 +961,7 @@ class Planner:
         # case of two artist names normalizing to one cache key, the second
         # caller makes a harmless duplicate call and adopts the stored value.
         try:
-            result: list[ProviderTrack] | Exception = self.provider.get_top_tracks(artist_name)
+            result: list[ProviderTrack] | Exception = provider.get_top_tracks(artist)
         except Exception as exc:
             result = exc
 
@@ -887,10 +970,6 @@ class Planner:
         if isinstance(stored, Exception):
             raise stored
         return stored
-
-    @staticmethod
-    def _provider_cache_key(artist_name: str) -> str:
-        return normalize_name(artist_name)
 
     def _log_applied_playlist(
         self,

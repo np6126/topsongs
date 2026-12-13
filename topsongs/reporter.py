@@ -31,6 +31,7 @@ class Reporter:
                 f"orphan_deleted_count={report.orphan_deleted_count}",
                 f"failed_user_count={report.failed_user_count}",
                 f"failed_artist_count={report.failed_artist_count}",
+                f"run_failed={int(report.run_failed)}",
                 f"unmatched_local_track_count={report.unmatched_local_track_count}",
                 f"duplicate_local_track_count={report.duplicate_local_track_count}",
             ]

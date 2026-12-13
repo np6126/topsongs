@@ -2,7 +2,11 @@ import os
 import time
 
 from topsongs.discography import DiscographyCache, _within_one_edit, compute_artist_gap
-from topsongs.models import Discography, DiscographyAlbum, JellyfinTrack
+from topsongs.models import Discography, DiscographyAlbum, JellyfinArtist, JellyfinTrack
+
+
+def _artist(name: str) -> JellyfinArtist:
+    return JellyfinArtist(id=name, name=name)
 
 
 def _track(name: str) -> JellyfinTrack:
@@ -108,7 +112,7 @@ def test_within_one_edit() -> None:
 
 
 def test_compute_artist_gap_tolerates_single_typo() -> None:
-    """A misspelled Last.fm track is still counted as owned (Behelit vs Behelith)."""
+    """A misspelled discography track is still counted as owned (Behelit vs Behelith)."""
     local = [_track("Enter the Behelit")]
     disco = Discography(
         artist_name="Beast in Black",
@@ -188,30 +192,73 @@ def test_discography_cache_roundtrip(tmp_path) -> None:
         albums=[DiscographyAlbum(title="Reload", tracks=["Fuel"])],
     )
 
-    assert cache.get("Metallica", "studio") is None
-    cache.put("Metallica", "studio", disco)
+    assert cache.get(_artist("Metallica"), "studio") is None
+    cache.put(_artist("Metallica"), "studio", disco)
 
-    loaded = cache.get("Metallica", "studio")
+    loaded = cache.get(_artist("Metallica"), "studio")
     assert loaded is not None
     assert loaded.albums[0].title == "Reload"
 
 
 def test_discography_cache_respects_ttl(tmp_path) -> None:
     cache = DiscographyCache(tmp_path / "c", ttl_seconds=3600)
-    cache.put("A", "studio", Discography(artist_name="A", albums=[]))
+    cache.put(_artist("A"), "studio", Discography(artist_name="A", albums=[]))
 
     stale = time.time() - 7200
-    os.utime(cache._path("A", "studio"), (stale, stale))
+    os.utime(cache._path(_artist("A"), "studio"), (stale, stale))
 
-    assert cache.get("A", "studio") is None
+    assert cache.get(_artist("A"), "studio") is None
 
 
 def test_discography_cache_separates_scopes(tmp_path) -> None:
     cache = DiscographyCache(tmp_path / "c", ttl_seconds=3600)
     cache.put(
-        "A", "studio", Discography(artist_name="A", albums=[DiscographyAlbum(title="Studio")])
+        _artist("A"),
+        "studio",
+        Discography(artist_name="A", albums=[DiscographyAlbum(title="Studio")]),
     )
-    cache.put("A", "all", Discography(artist_name="A", albums=[DiscographyAlbum(title="All")]))
+    cache.put(
+        _artist("A"), "all", Discography(artist_name="A", albums=[DiscographyAlbum(title="All")])
+    )
 
-    assert cache.get("A", "studio").albums[0].title == "Studio"
-    assert cache.get("A", "all").albums[0].title == "All"
+    assert cache.get(_artist("A"), "studio").albums[0].title == "Studio"
+    assert cache.get(_artist("A"), "all").albums[0].title == "All"
+
+
+def test_compute_artist_gap_ignores_a_leading_track_label() -> None:
+    """MusicBrainz keeps concept-album labels the library's tags drop."""
+    local = [
+        JellyfinTrack(id="1", name="In a Fullmoon Procession", album="Awaking the Centuries"),
+        JellyfinTrack(id="2", name="Rachmaninov: Choir", album="Awaking the Centuries"),
+    ]
+    disco = Discography(
+        artist_name="Haggard",
+        albums=[
+            DiscographyAlbum(
+                title="Awaking the Centuries",
+                tracks=[
+                    "Chapter IV: In a Fullmoon Procession",
+                    "Intro: Rachmaninov: Choir",
+                    "Chapter IV: Menuett",
+                ],
+            )
+        ],
+    )
+
+    album = compute_artist_gap("Haggard", local, disco).albums[0]
+
+    assert album.owned_count == 2
+    assert album.missing_titles == ["Chapter IV: Menuett"]
+
+
+def test_compute_artist_gap_drops_a_label_only_within_the_album() -> None:
+    """An "Overture" on another album is not this album's "Act I: Overture"."""
+    local = [JellyfinTrack(id="1", name="Overture", album="Other Album")]
+    disco = Discography(
+        artist_name="X",
+        albums=[DiscographyAlbum(title="Concept", tracks=["Act I: Overture"])],
+    )
+
+    album = compute_artist_gap("X", local, disco).albums[0]
+
+    assert album.missing_titles == ["Act I: Overture"]

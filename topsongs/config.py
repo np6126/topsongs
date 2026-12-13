@@ -3,10 +3,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from .ownership import LIVE_TAG
+from .providers.musicbrainz import DEFAULT_CONTACT
 
 CsvList = Annotated[list[str], NoDecode]
 
@@ -29,15 +30,27 @@ class LanguageSettings(BaseSettings):
     )
 
     # Every text a person reads: CLI output and help, the dashboard, and what
-    # live playlists show in Jellyfin. Jellyfin keeps no display language per
-    # user, so it is one language for all. Logs stay English.
+    # live playlists show on the music server. The servers keep no display
+    # language per user, so it is one language for all. Logs stay English.
     language: Literal["de", "en"] = Field(default="en", alias="TOPSONGS_LANGUAGE")
 
 
 class Settings(LanguageSettings):
-    jellyfin_url: str = Field(alias="JELLYFIN_URL")
-    jellyfin_api_key: str = Field(alias="JELLYFIN_API_KEY")
-    lastfm_api_key: str = Field(alias="LASTFM_API_KEY")
+    # The music server whose playlists topsongs makes.
+    library_backend: Literal["jellyfin", "navidrome"] = Field(
+        default="jellyfin", alias="LIBRARY_BACKEND"
+    )
+    jellyfin_url: str | None = Field(default=None, alias="JELLYFIN_URL")
+    jellyfin_api_key: str | None = Field(default=None, alias="JELLYFIN_API_KEY")
+    # Navidrome must trust topsongs as a reverse proxy (ND_EXTAUTH_TRUSTEDSOURCES);
+    # requests that belong to no user go out as this admin.
+    navidrome_url: str | None = Field(default=None, alias="NAVIDROME_URL")
+    navidrome_admin_user: str | None = Field(default=None, alias="NAVIDROME_ADMIN_USER")
+    # Optional: with a token, ListenBrainz ranks the top tracks and Deezer only
+    # stands in where it knows too little; without one, Deezer alone.
+    listenbrainz_token: str | None = Field(default=None, alias="LISTENBRAINZ_TOKEN")
+    # MusicBrainz asks every application to name a contact in its User-Agent.
+    musicbrainz_contact: str = Field(default=DEFAULT_CONTACT, alias="MUSICBRAINZ_CONTACT")
 
     min_tracks_per_artist: int = Field(default=10, alias="MIN_TRACKS_PER_ARTIST")
     min_track_duration_seconds: int = Field(default=60, alias="MIN_TRACK_DURATION_SECONDS")
@@ -87,10 +100,29 @@ class Settings(LanguageSettings):
             return value
         return [item.strip() for item in value.split(",") if item.strip()]
 
-    @field_validator("jellyfin_url")
+    @field_validator("jellyfin_url", "navidrome_url")
     @classmethod
-    def strip_trailing_slash(cls, value: str) -> str:
-        return value.rstrip("/")
+    def strip_trailing_slash(cls, value: str | None) -> str | None:
+        return value.rstrip("/") if value else value
+
+    @model_validator(mode="after")
+    def backend_is_configured(self) -> Settings:
+        required = {
+            "jellyfin": {
+                "JELLYFIN_URL": self.jellyfin_url,
+                "JELLYFIN_API_KEY": self.jellyfin_api_key,
+            },
+            "navidrome": {
+                "NAVIDROME_URL": self.navidrome_url,
+                "NAVIDROME_ADMIN_USER": self.navidrome_admin_user,
+            },
+        }[self.library_backend]
+        missing = [name for name, value in required.items() if not value]
+        if missing:
+            raise ValueError(
+                f"LIBRARY_BACKEND={self.library_backend} needs {', '.join(missing)}"
+            )
+        return self
 
     @field_validator("personalization_weight", "recency_bonus")
     @classmethod
